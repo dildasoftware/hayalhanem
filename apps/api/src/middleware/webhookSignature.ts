@@ -1,79 +1,57 @@
 /**
  * @module middleware/webhookSignature
- * Iyzico webhook HMAC-SHA256 imza doğrulaması.
+ * iyzico webhook imzası (X-IYZ-SIGNATURE-V3, ödeme formu biçimi).
  *
- * SRP: Bu modül yalnızca webhook imzası doğrulama sorumluluğunu üstlenir.
- * OCP: Farklı ödeme sağlayıcıları eklendiğinde bu middleware genişletilebilir.
+ * HMAC-SHA256(secretKey + iyziEventType + iyziPaymentId + token +
+ *             paymentConversationId + status, anahtar: secretKey) → hex
  *
- * Güvenlik:
- * - HMAC-SHA1 (Iyzico standardı) ile gelen isteği doğrular
- * - Sahte webhook isteklerini reddeder
- * - Zamanlamalı saldırılara karşı sabit zamanlı karşılaştırma kullanır
+ * İmza başlığının gelmesi için iyzico hesabında özelliğin açtırılması gerekir.
+ * Kaynak: https://docs.iyzico.com/en/advanced/webhook
  */
 
-import { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
+import type { NextFunction, Request, Response } from 'express';
 import { env } from '../config/env';
 import { logger } from '../utils/logger';
 
-/**
- * Iyzico'nun gönderdiği webhook imzasını doğrular.
- *
- * Iyzico HMAC hesaplaması:
- *   HMAC-SHA1(secretKey + token, secretKey)
- *
- * Referans: https://dev.iyzipay.com/tr/webhook
- */
+export interface IyzicoWebhookBody {
+  token?: string;
+  status?: string;
+  iyziEventType?: string;
+  iyziPaymentId?: string | number;
+  paymentConversationId?: string;
+}
+
+export function computeSignatureV3(body: IyzicoWebhookBody, secretKey: string): string {
+  const payload = [
+    secretKey,
+    body.iyziEventType,
+    body.iyziPaymentId,
+    body.token,
+    body.paymentConversationId,
+    body.status,
+  ].join('');
+  return crypto.createHmac('sha256', secretKey).update(payload).digest('hex');
+}
+
 export function iyzicoWebhookSignature(
   req: Request,
   res: Response,
   next: NextFunction,
 ): void {
-  // Sandbox modunda imza kontrolünü atla (development kolaylığı)
-  if (
-    env.NODE_ENV !== 'production' &&
-    env.IYZICO_BASE_URL.includes('sandbox')
-  ) {
-    logger.debug('Iyzico webhook signature check skipped (sandbox mode)');
-    next();
+  const body = req.body as IyzicoWebhookBody;
+  const received = req.header('x-iyz-signature-v3')?.toLowerCase() ?? '';
+  const expected = computeSignatureV3(body, env.IYZICO_SECRET_KEY);
+
+  const valid =
+    !!body.token &&
+    received.length === expected.length &&
+    crypto.timingSafeEqual(Buffer.from(received), Buffer.from(expected));
+
+  if (!valid) {
+    logger.warn('iyzico webhook signature invalid or missing', { ip: req.ip });
+    res.status(401).json({ success: false, error: 'Geçersiz webhook imzası.' });
     return;
   }
-
-  const token = (req.body as { token?: string }).token;
-  const iyziEventType = req.headers['x-iyz-event-type'] as string | undefined;
-
-  if (!token) {
-    logger.warn('Webhook received without token', { ip: req.ip });
-    res.status(400).json({ success: false, error: 'Token eksik.' });
-    return;
-  }
-
-  // Iyzico imza: HMAC-SHA1(secretKey + token, secretKey) → base64
-  const expectedSignature = crypto
-    .createHmac('sha1', env.IYZICO_SECRET_KEY)
-    .update(env.IYZICO_SECRET_KEY + token)
-    .digest('base64');
-
-  const receivedSignature = req.headers['x-iyz-signature'] as string | undefined;
-
-  // İmza başlığı varsa sabit zamanlı karşılaştırma yap
-  if (receivedSignature) {
-    const expectedBuf = Buffer.from(expectedSignature, 'base64');
-    const receivedBuf = Buffer.from(receivedSignature, 'base64');
-
-    const signaturesMatch =
-      expectedBuf.length === receivedBuf.length &&
-      crypto.timingSafeEqual(expectedBuf, receivedBuf);
-
-    if (!signaturesMatch) {
-      logger.warn('Iyzico webhook signature mismatch', {
-        ip: req.ip,
-        iyziEventType,
-      });
-      res.status(401).json({ success: false, error: 'Geçersiz webhook imzası.' });
-      return;
-    }
-  }
-
   next();
 }

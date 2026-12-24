@@ -9,7 +9,7 @@ import Footer from '../components/layout/Footer';
 
 export const metadata: Metadata = {
   title: 'HayalHanem | Hayallerini Gökyüzüne Bırak',
-  description: 'İslami değerlerle harmanlanmış ilk dijital zaman kapsülü.',
+  description: 'İslami değerlerle harmanlanmış bir zaman kapsülü.',
 };
 
 export default function LandingPage() {
@@ -155,8 +155,8 @@ export default function LandingPage() {
                 İslami İlham
               </h3>
               <p className="text-surface/70 font-crimson text-lg leading-relaxed">
-                Her mailde ve panelinde Kur'an-ı Kerim'den umut dolu ayetler, hadisler ve
-                alimlerden sözler bul.
+                Her gün yeni bir ayet, hadis ya da dua. Kandilleri hicri takvimle birlikte
+                takip et.
               </p>
             </div>
 
@@ -166,11 +166,11 @@ export default function LandingPage() {
                 <span className="text-2xl">🔒</span>
               </div>
               <h3 className="text-2xl font-playfair font-bold text-surface mb-4">
-                Tam Gizlilik
+                Mahremiyet
               </h3>
               <p className="text-surface/70 font-crimson text-lg leading-relaxed">
-                Duaların ve hayallerin sadece seninle Allah arasında. Verilerin uçtan uca
-                güvende ve kimseyle paylaşılmaz.
+                Yazdıklarını diğer kullanıcılar göremez, reklam için kullanılmaz.
+                İstediğin an verini indirir ya da hesabını tamamen silersin.
               </p>
             </div>
           </div>

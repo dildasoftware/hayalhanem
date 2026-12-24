@@ -1,0 +1,37 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import InfoPage from '../../../components/layout/InfoPage';
+
+export const metadata: Metadata = {
+  title: 'Nasıl çalışır?',
+  description: 'Hayalini yaz, mühürle, zamanı gelince sana geri dönsün.',
+};
+
+export default function HowItWorksPage() {
+  return (
+    <InfoPage
+      title="Nasıl çalışır?"
+      intro="HayalHanem, bugünkü niyetini gelecekteki sana ulaştıran bir zaman kapsülü."
+    >
+      <h2>Hayalini yaz ve mühürle</h2>
+      <p>
+        Neyi, neden istediğini kendi cümlelerinle anlat. Ne zaman hatırlamak istediğini
+        seç ve mühürle. Yazın, ilk hatırlatma gününe kadar kapalı durur; istersen yine de
+        açıp okuyabilirsin.
+      </p>
+      <h2>Zamanı gelince sana dönsün</h2>
+      <p>
+        Seçtiğin ayda bir e-posta alırsın. Hayalinin gerçekleştiğini, yolda olduğunu ya da
+        henüz zamanı olmadığını işaretler, dilersen kendine bir not bırakırsın.
+      </p>
+      <h2>Niyetini diri tut</h2>
+      <p>
+        Her gün, her Cuma, ayda bir ya da kandillerde tekrarlanan niyetler ekle. Günlüğüne
+        yazdıkların miladi ve hicri tarihiyle saklanır.
+      </p>
+      <p>
+        <Link href="/hayal-yaz">İlk hayalini mühürle</Link>
+      </p>
+    </InfoPage>
+  );
+}

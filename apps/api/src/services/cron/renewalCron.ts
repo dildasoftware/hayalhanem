@@ -2,11 +2,6 @@
  * @module services/cron/renewalCron
  * Süresi yaklaşan abonelikler için yenileme hatırlatma cron job'ı.
  * Her gün 10:00 İstanbul saatinde çalışır.
- *
- * Düzeltmeler:
- * - ✅ Gün hassasiyeti: Math.floor kullanılıyor (Math.ceil yerine)
- * - ✅ Cron task referansı saklanıyor
- * - ✅ Aynı gün tekrar gönderim koruması: Resend idempotency anahtarı
  */
 
 import cron, { ScheduledTask } from 'node-cron';
@@ -14,9 +9,31 @@ import { supabaseAdmin } from '../../middleware/auth';
 import { sendRenewalEmail } from '../mail/mailService';
 import { logger } from '../../utils/logger';
 import { env } from '../../config/env';
+import { calendarDate } from '../../utils/date';
+import { daysBetween } from '@hayalhanem/shared';
 
 /** Cron task referansı — graceful shutdown için */
 let renewalTask: ScheduledTask | null = null;
+
+/** Dönemi biten abonelikleri (iptal edilenler dahil) kapatır, planı ücretsize döndürür. */
+export async function expireSubscriptions(now: Date = new Date()): Promise<void> {
+  const nowIso = now.toISOString();
+  const { error: subError } = await supabaseAdmin
+    .from('subscriptions')
+    .update({ status: 'expired' })
+    .in('status', ['active', 'cancelled'])
+    .lt('end_date', nowIso);
+  const { data, error: userError } = await supabaseAdmin
+    .from('users')
+    .update({ plan: 'free', plan_expires_at: null })
+    .neq('plan', 'free')
+    .lt('plan_expires_at', nowIso)
+    .select('id');
+
+  if (subError || userError)
+    logger.error('Failed to expire subscriptions', subError ?? userError);
+  else if (data.length > 0) logger.info(`💳 ${data.length} plan süresi doldu`);
+}
 
 /**
  * Süresi dolmak üzere olan abonelikler için yenileme hatırlatması gönderir.
@@ -28,12 +45,14 @@ export async function processRenewalReminders(): Promise<void> {
   try {
     const now = new Date();
     const sevenDaysFromNow = new Date(now);
-    sevenDaysFromNow.setDate(sevenDaysFromNow.getDate() + 7);
+    // +8: 7. takvim gününün tamamı sorguya girsin; kesin gün aşağıda hesaplanır
+    sevenDaysFromNow.setDate(sevenDaysFromNow.getDate() + 8);
 
     // Sonraki 7 gün içinde sona erecek aktif abonelikleri bul
     const { data: expiringSubscriptions, error } = await supabaseAdmin
       .from('subscriptions')
-      .select(`
+      .select(
+        `
         id,
         user_id,
         plan,
@@ -43,7 +62,8 @@ export async function processRenewalReminders(): Promise<void> {
           email,
           name
         )
-      `)
+      `,
+      )
       .eq('status', 'active')
       .not('end_date', 'is', null)
       .gte('end_date', now.toISOString())
@@ -76,9 +96,10 @@ export async function processRenewalReminders(): Promise<void> {
           continue;
         }
 
-        // ✅ DÜZELTİLDİ: Math.floor ile daha kesin gün hesabı
-        const msUntilExpiry = new Date(sub.end_date).getTime() - now.getTime();
-        const daysUntilExpiry = Math.floor(msUntilExpiry / (1000 * 60 * 60 * 24));
+        const daysUntilExpiry = daysBetween(
+          calendarDate(env.CRON_TIMEZONE, now),
+          calendarDate(env.CRON_TIMEZONE, new Date(sub.end_date)),
+        );
 
         // Sadece 7 gün ve 3 gün öncesinde email gönder
         if (daysUntilExpiry !== 7 && daysUntilExpiry !== 3) {
@@ -116,10 +137,17 @@ export async function processRenewalReminders(): Promise<void> {
 export function initRenewalCron(): ScheduledTask {
   const schedule = '0 10 * * *';
 
-  renewalTask = cron.schedule(schedule, processRenewalReminders, {
-    scheduled: true,
-    timezone: env.CRON_TIMEZONE,
-  });
+  renewalTask = cron.schedule(
+    schedule,
+    async () => {
+      await expireSubscriptions();
+      await processRenewalReminders();
+    },
+    {
+      scheduled: true,
+      timezone: env.CRON_TIMEZONE,
+    },
+  );
 
   logger.info(`📅 Renewal cron scheduled: ${schedule} (${env.CRON_TIMEZONE})`);
   return renewalTask;

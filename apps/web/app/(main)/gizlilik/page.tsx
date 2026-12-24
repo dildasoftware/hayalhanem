@@ -1,0 +1,51 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import InfoPage from '../../../components/layout/InfoPage';
+
+export const metadata: Metadata = {
+  title: 'Gizlilik politikası',
+  robots: { index: false },
+};
+
+export default function PrivacyPage() {
+  return (
+    <InfoPage title="Gizlilik politikası" draft>
+      <h2>Hangi verileri saklıyoruz?</h2>
+      <ul>
+        <li>
+          Hesap bilgilerin: adın, e-posta adresin ve şifrenin geri çevrilemeyen özeti
+        </li>
+        <li>Yazdıkların: hayallerin, hatırlatma yanıtların, niyetlerin ve günlüğün</li>
+        <li>Teknik kayıtlar: istek zamanı ve IP adresi gibi güvenlik kayıtları</li>
+      </ul>
+      <p>
+        Yazdıkların dini inancına ya da sağlığına dair bilgi içerebilir. Bunlar özel
+        nitelikli kişisel veridir; yalnızca sana bu hizmeti sunmak için saklanır.
+      </p>
+      <h2>Nasıl kullanıyoruz?</h2>
+      <p>
+        Hayallerini sana göstermek ve seçtiğin zamanlarda e-posta göndermek için.
+        Yazdıklarını reklam için kullanmıyor ve satmıyoruz.
+      </p>
+      <h2>Kimlerle paylaşılıyor?</h2>
+      <ul>
+        <li>Supabase: veritabanı ve giriş altyapısı</li>
+        <li>
+          Resend: e-posta gönderimi (hatırlatma e-postası hayalinin başlığını içerir)
+        </li>
+      </ul>
+      <p>Bu sağlayıcıların sunucuları yurt dışında olabilir.</p>
+      <h2>Kim erişebilir?</h2>
+      <p>
+        Diğer kullanıcılar yazdıklarını göremez. Veriler uçtan uca şifreli değildir;
+        sistemi işleten kişinin teknik erişimi vardır.
+      </p>
+      <h2>Hakların</h2>
+      <p>
+        <Link href="/ayarlar">Ayarlar</Link> sayfasından verilerini indirebilir,
+        e-postaları kapatabilir ve hesabını kalıcı olarak silebilirsin. Ayrıntılar{' '}
+        <Link href="/kvkk">KVKK aydınlatma metninde</Link>.
+      </p>
+    </InfoPage>
+  );
+}

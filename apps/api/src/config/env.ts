@@ -84,6 +84,12 @@ const envSchema = z.object({
     .url()
     .default('https://sandbox-api.iyzipay.com'),
 
+  /** Ücretli plan satışı. Akış iyzico sandbox'ta denenmeden 'true' yapılmamalı. */
+  PAYMENTS_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+
   /** JWT secret (minimum 32 karakter) */
   JWT_SECRET: z.string().min(32),
 

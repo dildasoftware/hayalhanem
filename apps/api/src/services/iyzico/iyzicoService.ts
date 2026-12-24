@@ -4,12 +4,6 @@
  *
  * SRP: Her fonksiyon tek bir Iyzico işlemi yapar.
  * OCP: Yeni ödeme tipi eklenmek istenirse mevcut fonksiyonlar değişmez.
- *
- * Düzeltmeler:
- * - basketId: UUID içinde '_' karakteri olmadığı için split güvenli.
- *   Ancak plan ve billingCycle'ı UUID'den ayırmak için daha güvenilir
- *   conversationId → metadata akışı kullanılıyor.
- * - Token güvenlik: log'larda token'ın sadece ilk 8 karakteri gösteriliyor.
  */
 
 import Iyzipay from 'iyzipay';
@@ -113,7 +107,7 @@ export async function createCheckoutForm(
     const firstName = nameParts[0] || 'Kullanıcı';
     const lastName = nameParts.slice(1).join(' ') || 'Kullanıcı';
 
-    // ✅ DÜZELTİLDİ: basketId'de '|' ayırıcısı kullanılıyor
+    // basketId'de '|' ayırıcısı kullanılıyor
     const basketId = `${plan}|${billingCycle}|${user.id}`;
 
     const request = {
@@ -124,7 +118,7 @@ export async function createCheckoutForm(
       currency: Iyzipay.CURRENCY.TRY,
       basketId,
       paymentGroup: Iyzipay.PAYMENT_GROUP.SUBSCRIPTION,
-      callbackUrl: `${env.API_URL}/api/webhooks/iyzico`,
+      callbackUrl: `${env.API_URL}/api/webhooks/iyzico/callback`,
       enabledInstallments: [1],
       buyer: {
         id: user.id,
@@ -173,7 +167,8 @@ export async function createCheckoutForm(
     );
 
     if (result.status !== 'success') {
-      const errMsg = (result.errorMessage as string) ?? 'Iyzico checkout form creation failed';
+      const errMsg =
+        (result.errorMessage as string) ?? 'Iyzico checkout form creation failed';
       logger.error('Iyzico checkout form error', result);
       throw new Error(errMsg);
     }
@@ -200,17 +195,17 @@ export async function createCheckoutForm(
  * Iyzico ödeme callback/webhook'unu işler.
  * Token ile ödeme sonucunu Iyzico'dan doğrular.
  */
-export async function handleWebhook(payload: {
-  token: string;
-}): Promise<WebhookResult> {
+export async function handleWebhook(payload: { token: string }): Promise<WebhookResult> {
   try {
     const result = await iyzicoPromise<Record<string, unknown>>(
-      iyzipay.checkoutForm.retrieve.bind(iyzipay.checkoutForm),
+      iyzipay.checkoutFormAuth.retrieve.bind(iyzipay.checkoutFormAuth),
       { token: payload.token },
     );
 
-    if (result.status !== 'success') {
-      const errMsg = (result.errorMessage as string) ?? 'Payment verification failed';
+    // status: sorgunun kendisi, paymentStatus: ödemenin sonucu. İkisi de başarılı olmalı.
+    if (result.status !== 'success' || result.paymentStatus !== 'SUCCESS') {
+      const errMsg =
+        (result.errorMessage as string) ?? `Payment status: ${result.paymentStatus}`;
       logger.warn('Iyzico webhook verification failed', {
         token: payload.token.slice(0, 8) + '...',
         error: errMsg,
@@ -225,7 +220,7 @@ export async function handleWebhook(payload: {
       };
     }
 
-    // ✅ DÜZELTİLDİ: parseBasketId ile güvenli parse
+    // parseBasketId ile güvenli parse
     const basketId = result.basketId as string;
     const { plan, billingCycle, userId } = parseBasketId(basketId);
 
@@ -249,43 +244,8 @@ export async function handleWebhook(payload: {
       customerReferenceCode: userId,
     };
   } catch (err) {
+    // Ağ hatası "ödeme başarısız" değildir; çağıran yeniden denemeli
     logger.error('Iyzico handleWebhook error', err);
-    return {
-      success: false,
-      errorMessage: 'Webhook processing failed',
-      userId: '',
-      plan: 'flower',
-      billingCycle: 'monthly',
-      amount: 0,
-    };
-  }
-}
-
-/**
- * Iyzico aboneliğini iptal eder.
- */
-export async function cancelSubscription(
-  subscriptionReferenceCode: string,
-): Promise<void> {
-  try {
-    const result = await iyzicoPromise<Record<string, unknown>>(
-      iyzipay.cancel.create.bind(iyzipay.cancel),
-      {
-        locale: Iyzipay.LOCALE.TR,
-        conversationId: uuidv4(),
-        paymentId: subscriptionReferenceCode,
-      },
-    );
-
-    if (result.status !== 'success') {
-      const errMsg = (result.errorMessage as string) ?? 'Iyzico cancellation failed';
-      logger.error('Iyzico cancel error', result);
-      throw new Error(errMsg);
-    }
-
-    logger.info('Iyzico subscription cancelled', { subscriptionReferenceCode });
-  } catch (err) {
-    logger.error('Iyzico cancelSubscription error', err);
     throw err;
   }
 }

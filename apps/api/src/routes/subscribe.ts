@@ -11,10 +11,8 @@ import { Router, Request, Response } from 'express';
 import { authMiddleware, supabaseAdmin } from '../middleware/auth';
 import { SubscribeSchema } from '../utils/validators';
 import { logger } from '../utils/logger';
-import {
-  createCheckoutForm,
-  cancelSubscription,
-} from '../services/iyzico/iyzicoService';
+import { env } from '../config/env';
+import { createCheckoutForm } from '../services/iyzico/iyzicoService';
 import type { ApiResponse, Subscription } from '@hayalhanem/shared';
 
 const router = Router();
@@ -33,6 +31,14 @@ router.post(
   '/',
   async (req: Request, res: Response): Promise<void> => {
     try {
+      if (!env.PAYMENTS_ENABLED) {
+        res.status(503).json({
+          success: false,
+          error: 'Ücretli planlar henüz satışta değil.',
+        } satisfies ApiResponse);
+        return;
+      }
+
       const userId = req.user!.id;
 
       const parsed = SubscribeSchema.safeParse(req.body);
@@ -220,18 +226,8 @@ router.post(
         return;
       }
 
-      // Cancel in Iyzico if there's a reference code
-      if (subscription.iyzico_subscription_reference_code) {
-        try {
-          await cancelSubscription(
-            subscription.iyzico_subscription_reference_code,
-          );
-        } catch (iyzicoErr) {
-          logger.error('Iyzico cancellation failed', iyzicoErr);
-          // Continue with local cancellation even if Iyzico fails
-        }
-      }
-
+      // Ödeme tek çekimdir, iyzico'da yinelenen bir kayıt yoktur. iyzico'nun cancel çağrısı
+      // aboneliği değil ÖDEMEYİ iptal eder (iade), bu yüzden burada kullanılmaz.
       // Update subscription status
       const now = new Date().toISOString();
       await supabaseAdmin

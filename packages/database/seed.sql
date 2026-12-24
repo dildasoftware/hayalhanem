@@ -885,6 +885,15 @@ INSERT INTO inspirations (id, text, arabic_text, source, source_type, category) 
  'sebat');
 
 -- ============================================================================
+-- KAYNAĞI DOĞRULANMAMIŞ SÖZLER KAPALI BAŞLAR
+-- Alim sözlerinin çoğunda eser/sayfa yok ve bir kısmı modern sözlere benziyor.
+-- Yanlış atıf yapmamak için, kaynağı kontrol edilen sözler tek tek açılmalıdır:
+--   UPDATE inspirations SET is_active = true WHERE id = '...';
+-- ============================================================================
+UPDATE inspirations SET is_active = false
+ WHERE source_type = 'scholar' OR arabic_text IS NULL;
+
+-- ============================================================================
 -- VERIFICATION QUERY (optional — run to check counts)
 -- ============================================================================
 -- SELECT category, COUNT(*) as total FROM inspirations GROUP BY category ORDER BY category;

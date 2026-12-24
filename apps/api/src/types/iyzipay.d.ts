@@ -1,6 +1,7 @@
 /**
  * Type declarations for the iyzipay package.
  * iyzipay has no official @types package — this provides basic type safety.
+ * Alan adları iyzipay/lib/resources altındaki dosya adlarından gelir.
  */
 
 declare module 'iyzipay' {
@@ -28,8 +29,6 @@ declare module 'iyzipay' {
     retrieve(params: unknown, callback: IyzipayCallback<TRetrieve>): void;
   }
 
-  interface IyzipayCancel extends IyzipayResource {}
-
   class Iyzipay {
     static LOCALE: { TR: 'tr'; EN: 'en' };
     static CURRENCY: { TRY: 'TRY'; EUR: 'EUR'; USD: 'USD' };
@@ -39,8 +38,7 @@ declare module 'iyzipay' {
     constructor(options: IyzipayOptions);
 
     checkoutFormInitialize: IyzipayResource;
-    checkoutForm: IyzipayResource;
-    cancel: IyzipayCancel;
+    checkoutFormAuth: IyzipayResource;
   }
 
   export = Iyzipay;
