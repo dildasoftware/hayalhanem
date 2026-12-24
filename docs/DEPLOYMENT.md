@@ -1,0 +1,177 @@
+# HayalHanem — Deployment Kılavuzu
+
+## Mimari Genel Bakış
+
+```
+┌──────────────┐     ┌──────────────┐     ┌──────────────┐
+│   Vercel     │────▶│   Railway    │────▶│  Supabase    │
+│   (Web)      │     │   (API)      │     │  (Database)  │
+│   Next.js    │     │   Express    │     │  PostgreSQL  │
+└──────────────┘     └──────────────┘     └──────────────┘
+                           │
+                     ┌─────┴─────┐
+                     │           │
+                ┌────▼───┐ ┌────▼───┐
+                │ Resend │ │ Iyzico │
+                │ (Mail) │ │ (Pay)  │
+                └────────┘ └────────┘
+```
+
+---
+
+## 1. Supabase Kurulumu
+
+### Proje Oluşturma
+1. [supabase.com](https://supabase.com) → New Project
+2. Region: Frankfurt (eu-central-1) — Türkiye'ye en yakın
+3. Password belirle (güvenli)
+4. Proje URL ve Anon Key'i not al
+
+### Veritabanı Şeması
+1. SQL Editor'e git
+2. `packages/database/schema.sql` içeriğini çalıştır
+3. `packages/database/seed.sql` içeriğini çalıştır
+
+### Auth Ayarları
+1. Authentication → Settings
+2. Site URL: `https://yourdomain.com`
+3. Redirect URLs ekle: `https://yourdomain.com/**`
+4. Email templates özelleştir (opsiyonel)
+
+---
+
+## 2. Resend.com Kurulumu
+
+1. [resend.com](https://resend.com) → Hesap oluştur
+2. Domain doğrula (DNS kayıtları ekle)
+3. API Key oluştur
+4. Gönderici adres: `hayalhanem@yourdomain.com`
+
+### DNS Kayıtları
+```
+TYPE  NAME                    VALUE
+TXT   _dmarc.yourdomain.com   v=DMARC1; p=none
+TXT   yourdomain.com          v=spf1 include:amazonses.com ~all
+CNAME resend._domainkey       [Resend tarafından verilir]
+```
+
+---
+
+## 3. Iyzico Kurulumu
+
+1. [iyzico.com](https://iyzico.com) → Merchant hesabı aç
+2. Sandbox API key'lerini al
+3. Webhook URL ayarla: `https://api.yourdomain.com/api/webhooks/iyzico`
+
+### Abonelik Planları (Iyzico Paneli)
+```
+Plan 1: Çiçek Aylık  → ₺79/ay
+Plan 2: Çiçek Yıllık → ₺699/yıl
+Plan 3: Meşe Aylık   → ₺149/ay
+Plan 4: Meşe Yıllık  → ₺1299/yıl
+```
+
+---
+
+## 4. Vercel Deployment (Frontend)
+
+### Otomatik Deploy
+1. [vercel.com](https://vercel.com) → Import Git Repository
+2. Framework: Next.js
+3. Root Directory: `apps/web`
+4. Build Command: `npm run build`
+5. Output Directory: `.next`
+
+### Environment Variables (Vercel Dashboard)
+```
+NEXT_PUBLIC_SUPABASE_URL=https://xxx.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGc...
+NEXT_PUBLIC_API_URL=https://api.yourdomain.com
+```
+
+### Domain Ayarı
+1. Settings → Domains
+2. `yourdomain.com` ve `www.yourdomain.com` ekle
+3. DNS kayıtlarını güncelle
+
+---
+
+## 5. Railway Deployment (API)
+
+### Otomatik Deploy
+1. [railway.app](https://railway.app) → New Project
+2. Deploy from GitHub repo
+3. Root Directory: `apps/api`
+4. Start Command: `npm start`
+
+### Environment Variables (Railway Dashboard)
+```
+NODE_ENV=production
+API_PORT=4000
+SUPABASE_URL=https://xxx.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=eyJhbGc...
+RESEND_API_KEY=re_xxx
+RESEND_FROM_EMAIL=hayalhanem@yourdomain.com
+RESEND_FROM_NAME=HayalHanem
+IYZICO_API_KEY=xxx
+IYZICO_SECRET_KEY=xxx
+IYZICO_BASE_URL=https://api.iyzipay.com
+APP_URL=https://yourdomain.com
+JWT_SECRET=xxx
+CRON_TIMEZONE=Europe/Istanbul
+```
+
+### Custom Domain
+1. Settings → Networking → Custom Domain
+2. `api.yourdomain.com` ekle
+3. CNAME kaydı: `api → xxx.up.railway.app`
+
+---
+
+## 6. DNS Yapılandırması
+
+```
+TYPE    NAME    VALUE                   TTL
+A       @       76.76.21.21 (Vercel)    300
+CNAME   www     cname.vercel-dns.com    300
+CNAME   api     xxx.up.railway.app      300
+```
+
+---
+
+## 7. SSL/TLS
+
+- **Vercel**: Otomatik Let's Encrypt SSL
+- **Railway**: Otomatik SSL
+- **Supabase**: Dahili SSL
+
+---
+
+## 8. Post-Deployment Kontrol Listesi
+
+- [ ] Supabase bağlantısı çalışıyor
+- [ ] Auth akışı (kayıt/giriş) çalışıyor
+- [ ] API endpoint'leri yanıt veriyor
+- [ ] Cron job'lar çalışıyor (log kontrol)
+- [ ] Email gönderimi test edildi
+- [ ] Iyzico sandbox ödeme testi yapıldı
+- [ ] Mobile responsive kontrol (320px-1440px)
+- [ ] SSL sertifikaları aktif
+- [ ] Error tracking kuruldu (opsiyonel: Sentry)
+- [ ] Analytics kuruldu (opsiyonel: Plausible)
+
+---
+
+## 9. Monitoring
+
+### Önerilen Araçlar
+- **Uptime**: BetterUptime veya UptimeRobot
+- **Error Tracking**: Sentry
+- **Analytics**: Plausible (GDPR uyumlu)
+- **Logs**: Railway dahili logları
+
+### Health Check
+```
+GET https://api.yourdomain.com/api/health
+→ { "status": "ok", "timestamp": "..." }
+```

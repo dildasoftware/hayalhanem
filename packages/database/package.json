@@ -1,0 +1,6 @@
+{
+  "name": "@hayalhanem/database",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Database schemas and seed data for HayalHanem"
+}

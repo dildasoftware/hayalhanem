@@ -1,0 +1,64 @@
+import { useState, useEffect } from 'react';
+import { supabase } from '../lib/supabase';
+import type { User as SupabaseUser, Session } from '@supabase/supabase-js';
+
+export interface AuthState {
+  user: SupabaseUser | null;
+  session: Session | null;
+  loading: boolean;
+}
+
+/**
+ * Custom hook for managing Supabase authentication state
+ */
+export function useAuth() {
+  const [state, setState] = useState<AuthState>({
+    user: null,
+    session: null,
+    loading: true,
+  });
+
+  useEffect(() => {
+    // Get initial session
+    const initSession = async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        setState({
+          user: session?.user ?? null,
+          session,
+          loading: false,
+        });
+      } catch (error) {
+        console.error('Error getting session:', error);
+        setState(prev => ({ ...prev, loading: false }));
+      }
+    };
+
+    initSession();
+
+    // Listen for auth changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        setState({
+          user: session?.user ?? null,
+          session,
+          loading: false,
+        });
+      }
+    );
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  const signOut = async () => {
+    try {
+      await supabase.auth.signOut();
+    } catch (error) {
+      console.error('Error signing out:', error);
+    }
+  };
+
+  return { ...state, signOut };
+}

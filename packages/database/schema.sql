@@ -1,0 +1,526 @@
+-- ============================================================================
+-- HayalHanem — PostgreSQL Schema
+-- Islamic-themed dream journaling SaaS platform
+-- Compatible with Supabase (uses RLS, gen_random_uuid, auth.uid())
+-- ============================================================================
+
+-- ============================================================================
+-- 1. EXTENSIONS
+-- ============================================================================
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+
+-- ============================================================================
+-- 2. ENUM TYPES
+-- ============================================================================
+
+-- Dream life-area category
+CREATE TYPE dream_category AS ENUM (
+  'kariyer',   -- Career
+  'aile',      -- Family
+  'saglik',    -- Health
+  'maddi',     -- Financial
+  'manevi',    -- Spiritual
+  'egitim',    -- Education
+  'diger'      -- Other
+);
+
+-- Dream lifecycle status
+CREATE TYPE dream_status AS ENUM (
+  'active',
+  'fulfilled',
+  'abandoned'
+);
+
+-- User response to a reminder check-in
+CREATE TYPE reminder_response AS ENUM (
+  'yes',
+  'partial',
+  'no',
+  'no_response'
+);
+
+-- Subscription plan tiers
+CREATE TYPE plan_type AS ENUM (
+  'free',
+  'flower',  -- Mid-tier plan
+  'oak'      -- Premium plan
+);
+
+-- Subscription lifecycle status
+CREATE TYPE subscription_status AS ENUM (
+  'active',
+  'cancelled',
+  'expired',
+  'trial'
+);
+
+-- Billing frequency
+CREATE TYPE billing_cycle AS ENUM (
+  'monthly',
+  'yearly'
+);
+
+-- Source type for inspirational content
+CREATE TYPE inspiration_source_type AS ENUM (
+  'quran',
+  'hadith',
+  'scholar',
+  'dua'
+);
+
+-- Thematic category for inspirational content
+CREATE TYPE inspiration_category AS ENUM (
+  'sabir',          -- Patience
+  'tevekkul',       -- Trust in Allah
+  'dua',            -- Supplication
+  'niyet',          -- Intention / Sincerity
+  'hayirli_serli',  -- What seems bad may be good
+  'sukur',          -- Gratitude
+  'umut',           -- Hope
+  'sebat'           -- Perseverance
+);
+
+-- ============================================================================
+-- 3. TABLES
+-- ============================================================================
+
+-- ---------------------------------------------------------------------------
+-- 3.1 users
+-- ---------------------------------------------------------------------------
+COMMENT ON TABLE users IS 'Authenticated application users, synced from Supabase Auth';
+
+CREATE TABLE users (
+  id              uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+  email           varchar     UNIQUE NOT NULL,
+  name            varchar     NOT NULL,
+  avatar_url      text,
+  plan            plan_type   NOT NULL DEFAULT 'free',
+  plan_expires_at timestamptz,
+  dream_count     int         NOT NULL DEFAULT 0,
+  timezone        varchar     NOT NULL DEFAULT 'Europe/Istanbul',
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  updated_at      timestamptz
+);
+
+COMMENT ON COLUMN users.plan IS 'Current subscription tier: free, flower, or oak';
+COMMENT ON COLUMN users.dream_count IS 'Denormalized active dream count, maintained by trigger';
+COMMENT ON COLUMN users.timezone IS 'IANA timezone used for reminder scheduling';
+
+-- ---------------------------------------------------------------------------
+-- 3.2 dreams
+-- ---------------------------------------------------------------------------
+CREATE TABLE dreams (
+  id               uuid           PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id          uuid           NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title            varchar(200)   NOT NULL,
+  content          text           NOT NULL,
+  category         dream_category,
+  remind_intervals jsonb          NOT NULL DEFAULT '[1, 3, 6, 12]',
+  remind_at        timestamptz[],
+  next_remind_at   timestamptz,
+  reminded_count   int            NOT NULL DEFAULT 0,
+  status           dream_status   NOT NULL DEFAULT 'active',
+  fulfilled_at     timestamptz,
+  is_private       boolean        NOT NULL DEFAULT true,
+  tags             text[],
+  created_at       timestamptz    NOT NULL DEFAULT now()
+);
+
+COMMENT ON TABLE dreams IS 'User dreams / goals with periodic reminder scheduling';
+COMMENT ON COLUMN dreams.remind_intervals IS 'JSON array of month offsets for reminders, e.g. [1,3,6,12]';
+COMMENT ON COLUMN dreams.remind_at IS 'Pre-computed reminder timestamps derived from remind_intervals + created_at';
+COMMENT ON COLUMN dreams.next_remind_at IS 'Next upcoming reminder timestamp for efficient querying';
+COMMENT ON COLUMN dreams.tags IS 'Free-form user tags for organizing dreams';
+
+-- ---------------------------------------------------------------------------
+-- 3.3 reminders
+-- ---------------------------------------------------------------------------
+CREATE TABLE reminders (
+  id           uuid              PRIMARY KEY DEFAULT gen_random_uuid(),
+  dream_id     uuid              NOT NULL REFERENCES dreams(id) ON DELETE CASCADE,
+  user_id      uuid              NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  scheduled_at timestamptz       NOT NULL,
+  sent_at      timestamptz,
+  month_number int,
+  response     reminder_response,
+  responded_at timestamptz,
+  created_at   timestamptz       NOT NULL DEFAULT now()
+);
+
+COMMENT ON TABLE reminders IS 'Individual reminder instances sent to users about their dreams';
+COMMENT ON COLUMN reminders.month_number IS 'Which month offset this reminder corresponds to (e.g. 1, 3, 6, 12)';
+COMMENT ON COLUMN reminders.response IS 'User''s self-reported progress on this dream';
+
+-- ---------------------------------------------------------------------------
+-- 3.4 inspirations
+-- ---------------------------------------------------------------------------
+CREATE TABLE inspirations (
+  id          uuid                    PRIMARY KEY DEFAULT gen_random_uuid(),
+  text        text                    NOT NULL,
+  arabic_text text,
+  source      varchar,
+  source_type inspiration_source_type,
+  category    inspiration_category,
+  used_count  int                     NOT NULL DEFAULT 0,
+  is_active   boolean                 NOT NULL DEFAULT true,
+  created_at  timestamptz             NOT NULL DEFAULT now()
+);
+
+COMMENT ON TABLE inspirations IS 'Curated Islamic inspirational content (Quran, hadith, scholar quotes, duas)';
+COMMENT ON COLUMN inspirations.text IS 'Turkish translation or meaning of the inspiration';
+COMMENT ON COLUMN inspirations.arabic_text IS 'Original Arabic text for Quran ayets and hadiths';
+COMMENT ON COLUMN inspirations.used_count IS 'How many times this inspiration has been shown as daily inspiration';
+
+-- ---------------------------------------------------------------------------
+-- 3.5 subscriptions
+-- ---------------------------------------------------------------------------
+CREATE TABLE subscriptions (
+  id                                  uuid                PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id                             uuid                NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  plan                                plan_type           NOT NULL,
+  status                              subscription_status NOT NULL DEFAULT 'active',
+  iyzico_subscription_reference_code  varchar,
+  iyzico_customer_reference_code      varchar,
+  -- Idempotency: her ödeme token'ı yalnızca bir kez işlenir
+  iyzico_payment_token                varchar             UNIQUE,
+  amount                              decimal(10,2),
+  currency                            varchar             NOT NULL DEFAULT 'TRY',
+  billing_cycle                       billing_cycle,
+  start_date                          timestamptz,
+  end_date                            timestamptz,
+  cancelled_at                        timestamptz,
+  created_at                          timestamptz         NOT NULL DEFAULT now()
+);
+
+COMMENT ON TABLE subscriptions IS 'Payment subscriptions managed via iyzico';
+COMMENT ON COLUMN subscriptions.iyzico_subscription_reference_code IS 'iyzico subscription reference for recurring billing';
+COMMENT ON COLUMN subscriptions.iyzico_customer_reference_code IS 'iyzico customer reference linking to their payment profile';
+COMMENT ON COLUMN subscriptions.iyzico_payment_token IS 'Webhook idempotency key — her ödeme yalnızca bir kez işlenir';
+
+-- ---------------------------------------------------------------------------
+-- 3.6 daily_inspirations
+-- ---------------------------------------------------------------------------
+CREATE TABLE daily_inspirations (
+  id             uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+  date           date        UNIQUE NOT NULL,
+  inspiration_id uuid        NOT NULL REFERENCES inspirations(id),
+  created_at     timestamptz NOT NULL DEFAULT now()
+);
+
+COMMENT ON TABLE daily_inspirations IS 'Maps each calendar date to a single inspiration shown to all users';
+
+-- ============================================================================
+-- 4. INDEXES
+-- ============================================================================
+
+-- dreams
+CREATE INDEX idx_dreams_user_id        ON dreams (user_id);
+CREATE INDEX idx_dreams_status         ON dreams (status);
+CREATE INDEX idx_dreams_next_remind_at ON dreams (next_remind_at) WHERE next_remind_at IS NOT NULL;
+CREATE INDEX idx_dreams_category       ON dreams (category);
+CREATE INDEX idx_dreams_created_at     ON dreams (created_at DESC);
+CREATE INDEX idx_dreams_tags           ON dreams USING GIN (tags);
+
+-- reminders
+CREATE INDEX idx_reminders_dream_id     ON reminders (dream_id);
+CREATE INDEX idx_reminders_user_id      ON reminders (user_id);
+CREATE INDEX idx_reminders_scheduled_at ON reminders (scheduled_at) WHERE sent_at IS NULL;
+CREATE INDEX idx_reminders_sent_at      ON reminders (sent_at);
+
+-- inspirations
+CREATE INDEX idx_inspirations_category    ON inspirations (category);
+CREATE INDEX idx_inspirations_source_type ON inspirations (source_type);
+CREATE INDEX idx_inspirations_is_active   ON inspirations (is_active) WHERE is_active = true;
+
+-- subscriptions
+CREATE INDEX idx_subscriptions_user_id ON subscriptions (user_id);
+CREATE INDEX idx_subscriptions_status  ON subscriptions (status);
+
+-- daily_inspirations
+CREATE INDEX idx_daily_inspirations_date           ON daily_inspirations (date DESC);
+CREATE INDEX idx_daily_inspirations_inspiration_id ON daily_inspirations (inspiration_id);
+
+-- ============================================================================
+-- 5. FUNCTIONS & TRIGGERS
+-- ============================================================================
+
+-- ---------------------------------------------------------------------------
+-- 5.1 Auto-update updated_at on users
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION fn_set_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+  NEW.updated_at = now();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_users_updated_at
+  BEFORE UPDATE ON users
+  FOR EACH ROW
+  EXECUTE FUNCTION fn_set_updated_at();
+
+-- ---------------------------------------------------------------------------
+-- 5.2 Increment / decrement dream_count on users
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION fn_update_dream_count()
+RETURNS TRIGGER AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    UPDATE users SET dream_count = dream_count + 1 WHERE id = NEW.user_id;
+    RETURN NEW;
+  ELSIF TG_OP = 'DELETE' THEN
+    UPDATE users SET dream_count = dream_count - 1 WHERE id = OLD.user_id;
+    RETURN OLD;
+  ELSIF TG_OP = 'UPDATE' THEN
+    -- Handle status changes: only count 'active' dreams
+    IF OLD.status = 'active' AND NEW.status != 'active' THEN
+      UPDATE users SET dream_count = dream_count - 1 WHERE id = NEW.user_id;
+    ELSIF OLD.status != 'active' AND NEW.status = 'active' THEN
+      UPDATE users SET dream_count = dream_count + 1 WHERE id = NEW.user_id;
+    END IF;
+    RETURN NEW;
+  END IF;
+  RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_dreams_count
+  AFTER INSERT OR DELETE OR UPDATE OF status ON dreams
+  FOR EACH ROW
+  EXECUTE FUNCTION fn_update_dream_count();
+
+-- ---------------------------------------------------------------------------
+-- 5.3 Calculate remind_at array from remind_intervals and created_at
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION fn_calculate_remind_at(
+  p_created_at timestamptz,
+  p_remind_intervals jsonb
+)
+RETURNS timestamptz[] AS $$
+DECLARE
+  result timestamptz[];
+  month_offset int;
+BEGIN
+  IF p_remind_intervals IS NULL OR jsonb_array_length(p_remind_intervals) = 0 THEN
+    RETURN NULL;
+  END IF;
+
+  FOR month_offset IN SELECT (value::int) FROM jsonb_array_elements_text(p_remind_intervals) AS value
+  LOOP
+    result := array_append(result, p_created_at + (month_offset || ' months')::interval);
+  END LOOP;
+
+  RETURN result;
+END;
+$$ LANGUAGE plpgsql IMMUTABLE;
+
+COMMENT ON FUNCTION fn_calculate_remind_at IS 'Computes an array of reminder timestamps by adding month offsets to a base timestamp';
+
+-- ---------------------------------------------------------------------------
+-- 5.4 Auto-populate remind_at and next_remind_at on dream insert/update
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION fn_set_dream_reminders()
+RETURNS TRIGGER AS $$
+DECLARE
+  computed_remind_at timestamptz[];
+  next_ts timestamptz;
+BEGIN
+  -- Compute the full remind_at array
+  computed_remind_at := fn_calculate_remind_at(NEW.created_at, NEW.remind_intervals);
+  NEW.remind_at := computed_remind_at;
+
+  -- Find the earliest future reminder
+  SELECT MIN(t)
+    INTO next_ts
+    FROM unnest(computed_remind_at) AS t
+   WHERE t > now();
+
+  NEW.next_remind_at := next_ts;
+
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_dreams_set_reminders
+  BEFORE INSERT OR UPDATE OF remind_intervals ON dreams
+  FOR EACH ROW
+  EXECUTE FUNCTION fn_set_dream_reminders();
+
+-- ============================================================================
+-- 6. ROW LEVEL SECURITY (RLS)
+-- ============================================================================
+
+-- Enable RLS on all tables
+ALTER TABLE users              ENABLE ROW LEVEL SECURITY;
+ALTER TABLE dreams             ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reminders          ENABLE ROW LEVEL SECURITY;
+ALTER TABLE inspirations       ENABLE ROW LEVEL SECURITY;
+ALTER TABLE subscriptions      ENABLE ROW LEVEL SECURITY;
+ALTER TABLE daily_inspirations ENABLE ROW LEVEL SECURITY;
+
+-- ---------------------------------------------------------------------------
+-- 6.1 users policies
+-- ---------------------------------------------------------------------------
+-- Users can read their own profile
+CREATE POLICY users_select_own ON users
+  FOR SELECT
+  USING (id = auth.uid());
+
+-- Users can update their own profile
+CREATE POLICY users_update_own ON users
+  FOR UPDATE
+  USING (id = auth.uid())
+  WITH CHECK (id = auth.uid());
+
+-- Users can insert their own profile (on sign-up)
+CREATE POLICY users_insert_own ON users
+  FOR INSERT
+  WITH CHECK (id = auth.uid());
+
+-- ---------------------------------------------------------------------------
+-- 6.2 dreams policies
+-- ---------------------------------------------------------------------------
+-- Users can see their own dreams
+CREATE POLICY dreams_select_own ON dreams
+  FOR SELECT
+  USING (user_id = auth.uid());
+
+-- Users can insert their own dreams
+CREATE POLICY dreams_insert_own ON dreams
+  FOR INSERT
+  WITH CHECK (user_id = auth.uid());
+
+-- Users can update their own dreams
+CREATE POLICY dreams_update_own ON dreams
+  FOR UPDATE
+  USING (user_id = auth.uid())
+  WITH CHECK (user_id = auth.uid());
+
+-- Users can delete their own dreams
+CREATE POLICY dreams_delete_own ON dreams
+  FOR DELETE
+  USING (user_id = auth.uid());
+
+-- ---------------------------------------------------------------------------
+-- 6.3 reminders policies
+-- ---------------------------------------------------------------------------
+CREATE POLICY reminders_select_own ON reminders
+  FOR SELECT
+  USING (user_id = auth.uid());
+
+CREATE POLICY reminders_insert_own ON reminders
+  FOR INSERT
+  WITH CHECK (user_id = auth.uid());
+
+CREATE POLICY reminders_update_own ON reminders
+  FOR UPDATE
+  USING (user_id = auth.uid())
+  WITH CHECK (user_id = auth.uid());
+
+CREATE POLICY reminders_delete_own ON reminders
+  FOR DELETE
+  USING (user_id = auth.uid());
+
+-- ---------------------------------------------------------------------------
+-- 6.4 inspirations policies (public read, admin write)
+-- ---------------------------------------------------------------------------
+-- Everyone can read active inspirations
+CREATE POLICY inspirations_select_all ON inspirations
+  FOR SELECT
+  USING (is_active = true);
+
+-- Only service_role (server-side) can insert/update/delete inspirations
+-- These are implicitly denied for authenticated users because no policy grants them
+
+-- ---------------------------------------------------------------------------
+-- 6.5 subscriptions policies
+-- ---------------------------------------------------------------------------
+CREATE POLICY subscriptions_select_own ON subscriptions
+  FOR SELECT
+  USING (user_id = auth.uid());
+
+-- Only service_role can manage subscriptions (insert/update/delete via backend)
+-- No insert/update/delete policies for authenticated users
+
+-- ---------------------------------------------------------------------------
+-- 6.6 daily_inspirations policies (public read)
+-- ---------------------------------------------------------------------------
+CREATE POLICY daily_inspirations_select_all ON daily_inspirations
+  FOR SELECT
+  USING (true);
+
+-- Only service_role can manage daily inspirations (via cron/backend)
+
+-- ============================================================================
+-- 7. ADMIN / SERVICE ROLE POLICIES
+-- Supabase service_role key bypasses RLS by default, so these are not
+-- strictly needed. However, if you want explicit admin policies:
+-- ============================================================================
+
+-- Admin full access policies (using supabase admin role check)
+-- These allow the service_role or a future admin role to manage all rows.
+-- service_role already bypasses RLS in Supabase, but these are here for clarity.
+
+CREATE POLICY admin_all_users ON users
+  FOR ALL
+  USING (auth.jwt() ->> 'role' = 'service_role')
+  WITH CHECK (auth.jwt() ->> 'role' = 'service_role');
+
+CREATE POLICY admin_all_dreams ON dreams
+  FOR ALL
+  USING (auth.jwt() ->> 'role' = 'service_role')
+  WITH CHECK (auth.jwt() ->> 'role' = 'service_role');
+
+CREATE POLICY admin_all_reminders ON reminders
+  FOR ALL
+  USING (auth.jwt() ->> 'role' = 'service_role')
+  WITH CHECK (auth.jwt() ->> 'role' = 'service_role');
+
+CREATE POLICY admin_all_inspirations ON inspirations
+  FOR ALL
+  USING (auth.jwt() ->> 'role' = 'service_role')
+  WITH CHECK (auth.jwt() ->> 'role' = 'service_role');
+
+CREATE POLICY admin_all_subscriptions ON subscriptions
+  FOR ALL
+  USING (auth.jwt() ->> 'role' = 'service_role')
+  WITH CHECK (auth.jwt() ->> 'role' = 'service_role');
+
+CREATE POLICY admin_all_daily_inspirations ON daily_inspirations
+  FOR ALL
+  USING (auth.jwt() ->> 'role' = 'service_role')
+  WITH CHECK (auth.jwt() ->> 'role' = 'service_role');
+
+-- ============================================================================
+-- 8. UTILITY FUNCTIONS
+-- ============================================================================
+
+-- ---------------------------------------------------------------------------
+-- 8.1 Atomic inspiration used_count increment
+-- Race condition olmadan kullanım sayısını artırır.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION increment_inspiration_used_count(
+  inspiration_id uuid
+)
+RETURNS void AS $$
+BEGIN
+  UPDATE inspirations
+  SET used_count = used_count + 1
+  WHERE id = inspiration_id;
+END;
+$$ LANGUAGE plpgsql;
+
+COMMENT ON FUNCTION increment_inspiration_used_count IS
+  'Atomic used_count increment — race condition yok (PostgreSQL row lock).';
+
+-- ---------------------------------------------------------------------------
+-- 8.2 Subscriptions unique index on iyzico_payment_token
+-- ---------------------------------------------------------------------------
+CREATE UNIQUE INDEX idx_subscriptions_payment_token
+  ON subscriptions (iyzico_payment_token)
+  WHERE iyzico_payment_token IS NOT NULL;
+
+-- ============================================================================
+-- END OF SCHEMA
+-- ============================================================================

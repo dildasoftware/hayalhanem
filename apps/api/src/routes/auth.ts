@@ -1,0 +1,344 @@
+/**
+ * @module routes/auth
+ * Kimlik doğrulama route'ları — Supabase Auth üzerinden.
+ *
+ * SRP: Her handler tek bir işlem yapar.
+ * OCP: Yeni auth yöntemi (OAuth, magic link) eklemek mevcut kodları değiştirmez.
+ *
+ * Endpoint'ler:
+ * POST /register  — yeni hesap oluştur
+ * POST /login     — giriş yap, session token'ları al
+ * POST /logout    — mevcut oturumu sonlandır
+ * GET  /me        — giriş yapmış kullanıcının profilini al
+ * PUT  /profile   — kullanıcı profilini güncelle
+ */
+
+import { Router, Request, Response } from 'express';
+import { supabaseAdmin, authMiddleware } from '../middleware/auth';
+import { authRateLimiter } from '../middleware/rateLimiter';
+import { RegisterSchema, LoginSchema, UpdateProfileSchema } from '../utils/validators';
+import { logger } from '../utils/logger';
+import type { ApiResponse, User } from '@hayalhanem/shared';
+
+const router = Router();
+
+// ─── POST /register ───────────────────────────────────────────────────────────
+
+/**
+ * POST /auth/register
+ * Supabase Auth'ta kullanıcı oluşturur ve public.users tablosuna kayıt ekler.
+ * Kayıt başarısız olursa auth kullanıcısı rollback edilir (atomik işlem).
+ */
+router.post(
+  '/register',
+  authRateLimiter,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const parsed = RegisterSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          success: false,
+          error: parsed.error.issues.map((i) => i.message).join(', '),
+        } satisfies ApiResponse);
+        return;
+      }
+
+      const { email, password, name } = parsed.data;
+
+      // 1. Supabase Auth'ta kullanıcı oluştur
+      const { data: authData, error: authError } =
+        await supabaseAdmin.auth.admin.createUser({
+          email,
+          password,
+          email_confirm: true,
+          user_metadata: { name },
+        });
+
+      if (authError || !authData.user) {
+        logger.warn('Registration failed', { email, error: authError?.message });
+
+        // Supabase duplicate email için 422 döner
+        const status = authError?.message?.toLowerCase().includes('already') ? 409 : 400;
+        res.status(status).json({
+          success: false,
+          error:
+            status === 409
+              ? 'Bu e-posta adresi zaten kullanımda.'
+              : 'Kayıt oluşturulamadı.',
+        } satisfies ApiResponse);
+        return;
+      }
+
+      // 2. public.users tablosuna kayıt ekle
+      const { error: insertError } = await supabaseAdmin
+        .from('users')
+        .insert({
+          id: authData.user.id,
+          email,
+          name,
+          plan: 'free',
+          dream_count: 0,
+          timezone: 'Europe/Istanbul',
+        });
+
+      if (insertError) {
+        logger.error('Failed to create user record', insertError);
+        // Atomik rollback: auth kullanıcısını sil
+        await supabaseAdmin.auth.admin.deleteUser(authData.user.id);
+        res.status(500).json({
+          success: false,
+          error: 'Kullanıcı kaydı oluşturulamadı.',
+        } satisfies ApiResponse);
+        return;
+      }
+
+      logger.info('User registered', { userId: authData.user.id, email });
+
+      res.status(201).json({
+        success: true,
+        data: {
+          user: {
+            id: authData.user.id,
+            email,
+            name,
+          },
+        },
+        message: 'Hesabınız başarıyla oluşturuldu. Giriş yapabilirsiniz.',
+      } satisfies ApiResponse);
+    } catch (err) {
+      logger.error('Register route error', err);
+      res.status(500).json({
+        success: false,
+        error: 'Kayıt sırasında beklenmeyen bir hata oluştu.',
+      } satisfies ApiResponse);
+    }
+  },
+);
+
+// ─── POST /login ──────────────────────────────────────────────────────────────
+
+/**
+ * POST /auth/login
+ * Email + şifre ile giriş yapar, Supabase session token'larını döner.
+ *
+ * Güvenlik: Hata mesajları kasıtlı olarak belirsizdir (kullanıcı numaralandırma önlenir).
+ */
+router.post(
+  '/login',
+  authRateLimiter,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const parsed = LoginSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          success: false,
+          error: parsed.error.issues.map((i) => i.message).join(', '),
+        } satisfies ApiResponse);
+        return;
+      }
+
+      const { email, password } = parsed.data;
+
+      const { data, error } =
+        await supabaseAdmin.auth.signInWithPassword({ email, password });
+
+      if (error || !data.session) {
+        logger.warn('Login failed', { email, error: error?.message });
+        // Kasıtlı belirsiz mesaj — hangi alanın yanlış olduğunu söyleme
+        res.status(401).json({
+          success: false,
+          error: 'E-posta veya şifre hatalı.',
+        } satisfies ApiResponse);
+        return;
+      }
+
+      // Kullanıcının tam profilini çek
+      const { data: userRecord } = await supabaseAdmin
+        .from('users')
+        .select('*')
+        .eq('id', data.user.id)
+        .single();
+
+      logger.info('User logged in', { userId: data.user.id });
+
+      res.status(200).json({
+        success: true,
+        data: {
+          session: {
+            access_token: data.session.access_token,
+            refresh_token: data.session.refresh_token,
+            expires_at: data.session.expires_at,
+          },
+          user: userRecord ?? {
+            id: data.user.id,
+            email: data.user.email,
+            name: data.user.user_metadata?.name ?? '',
+          },
+        },
+        message: 'Giriş başarılı.',
+      } satisfies ApiResponse);
+    } catch (err) {
+      logger.error('Login route error', err);
+      res.status(500).json({
+        success: false,
+        error: 'Giriş sırasında beklenmeyen bir hata oluştu.',
+      } satisfies ApiResponse);
+    }
+  },
+);
+
+// ─── POST /logout ─────────────────────────────────────────────────────────────
+
+/**
+ * POST /auth/logout
+ * Kullanıcının mevcut oturumunu sonlandırır.
+ *
+ * Düzeltme: signOut() doğru parametre olan userId ile çağrılıyor.
+ */
+router.post(
+  '/logout',
+  authMiddleware,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      if (req.user) {
+        // ✅ DÜZELTİLDİ: token değil, userId kullanılıyor
+        await supabaseAdmin.auth.admin.signOut(req.user.id);
+        logger.info('User logged out', { userId: req.user.id });
+      }
+
+      res.status(200).json({
+        success: true,
+        message: 'Çıkış başarılı.',
+      } satisfies ApiResponse);
+    } catch (err) {
+      logger.error('Logout route error', err);
+      res.status(500).json({
+        success: false,
+        error: 'Çıkış sırasında beklenmeyen bir hata oluştu.',
+      } satisfies ApiResponse);
+    }
+  },
+);
+
+// ─── GET /me ──────────────────────────────────────────────────────────────────
+
+/**
+ * GET /auth/me
+ * Giriş yapmış kullanıcının tam profilini döner.
+ */
+router.get(
+  '/me',
+  authMiddleware,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      if (!req.user) {
+        res.status(401).json({
+          success: false,
+          error: 'Kimlik doğrulaması yapılmamış.',
+        } satisfies ApiResponse);
+        return;
+      }
+
+      const { data: userRecord, error } = await supabaseAdmin
+        .from('users')
+        .select('*')
+        .eq('id', req.user.id)
+        .single();
+
+      if (error || !userRecord) {
+        logger.warn('User profile not found', { userId: req.user.id });
+        res.status(404).json({
+          success: false,
+          error: 'Kullanıcı profili bulunamadı.',
+        } satisfies ApiResponse);
+        return;
+      }
+
+      res.status(200).json({
+        success: true,
+        data: userRecord as User,
+      } satisfies ApiResponse<User>);
+    } catch (err) {
+      logger.error('Get me route error', err);
+      res.status(500).json({
+        success: false,
+        error: 'Profil bilgileri alınırken bir hata oluştu.',
+      } satisfies ApiResponse);
+    }
+  },
+);
+
+// ─── PUT /profile ─────────────────────────────────────────────────────────────
+
+/**
+ * PUT /auth/profile
+ * Kullanıcının profil bilgilerini günceller.
+ * Güvenlik: Sadece kendi profilini güncelleyebilir (authMiddleware garantiler).
+ */
+router.put(
+  '/profile',
+  authMiddleware,
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      if (!req.user) {
+        res.status(401).json({
+          success: false,
+          error: 'Kimlik doğrulaması yapılmamış.',
+        } satisfies ApiResponse);
+        return;
+      }
+
+      const parsed = UpdateProfileSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          success: false,
+          error: parsed.error.issues.map((i) => i.message).join(', '),
+        } satisfies ApiResponse);
+        return;
+      }
+
+      const updates = parsed.data;
+
+      // En az bir alan güncellenmeli
+      if (Object.keys(updates).length === 0) {
+        res.status(400).json({
+          success: false,
+          error: 'Güncellenecek en az bir alan gereklidir.',
+        } satisfies ApiResponse);
+        return;
+      }
+
+      const { data: updatedUser, error } = await supabaseAdmin
+        .from('users')
+        .update(updates)
+        .eq('id', req.user.id)
+        .select('*')
+        .single();
+
+      if (error) {
+        logger.error('Failed to update user profile', error);
+        res.status(500).json({
+          success: false,
+          error: 'Profil güncellenirken bir hata oluştu.',
+        } satisfies ApiResponse);
+        return;
+      }
+
+      logger.info('User profile updated', { userId: req.user.id });
+
+      res.status(200).json({
+        success: true,
+        data: updatedUser as User,
+        message: 'Profil başarıyla güncellendi.',
+      } satisfies ApiResponse<User>);
+    } catch (err) {
+      logger.error('Update profile route error', err);
+      res.status(500).json({
+        success: false,
+        error: 'Profil güncellenirken beklenmeyen bir hata oluştu.',
+      } satisfies ApiResponse);
+    }
+  },
+);
+
+export default router;

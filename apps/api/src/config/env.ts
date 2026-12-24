@@ -1,0 +1,138 @@
+import { z } from 'zod';
+import dotenv from 'dotenv';
+import path from 'path';
+
+/**
+ * Monorepo kökündeki .env dosyasını yükle.
+ * CI ortamında env değişkenleri doğrudan inject edilir, dosya bulunamasa da sorun yok.
+ */
+dotenv.config({ path: path.resolve(__dirname, '../../../../.env') });
+
+/**
+ * Başlangıçta tüm zorunlu ortam değişkenlerini doğrulayan Zod şeması.
+ *
+ * Güvenlik Notları:
+ * - Tüm secret'lar için minimum uzunluk zorunlu
+ * - Production'da placeholder değerlere izin VERİLMEZ
+ * - JWT_SECRET minimum 32 karakter zorunda
+ */
+const envSchema = z.object({
+  /** Node ortamı */
+  NODE_ENV: z
+    .enum(['development', 'production', 'test'])
+    .default('development'),
+
+  /** Express sunucu portu */
+  API_PORT: z
+    .string()
+    .default('4000')
+    .transform((v) => parseInt(v, 10))
+    .pipe(z.number().int().positive()),
+
+  /** Public API URL */
+  API_URL: z.string().url().default('http://localhost:4000'),
+
+  /** Frontend URL (CORS + email linkleri için) */
+  APP_URL: z.string().url().default('http://localhost:3000'),
+
+  /** Supabase proje URL'i */
+  SUPABASE_URL: z.string().url(),
+
+  /** NEXT_PUBLIC_ varyantına da destek ver */
+  NEXT_PUBLIC_SUPABASE_URL: z.string().url().optional(),
+
+  /** Supabase anon key */
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(10),
+
+  /** Supabase service role key (tam DB erişimi) */
+  SUPABASE_SERVICE_ROLE_KEY: z.string().min(10),
+
+  /** Resend email API key */
+  RESEND_API_KEY: z.string().min(1),
+
+  /** Resend gönderici email */
+  RESEND_FROM_EMAIL: z.string().email().default('hayalhanem@example.com'),
+
+  /** Resend gönderici adı */
+  RESEND_FROM_NAME: z.string().default('HayalHanem'),
+
+  /** Iyzico API key */
+  IYZICO_API_KEY: z.string().min(1),
+
+  /** Iyzico secret key */
+  IYZICO_SECRET_KEY: z.string().min(1),
+
+  /** Iyzico base URL (sandbox veya production) */
+  IYZICO_BASE_URL: z
+    .string()
+    .url()
+    .default('https://sandbox-api.iyzipay.com'),
+
+  /** JWT secret (minimum 32 karakter) */
+  JWT_SECRET: z.string().min(32),
+
+  /** Cron job timezone */
+  CRON_TIMEZONE: z.string().default('Europe/Istanbul'),
+
+  /** Admin email listesi (virgülle ayrılmış) */
+  ADMIN_EMAILS: z.string().default(''),
+});
+
+/** Zod şemasından çıkarılan TypeScript tipi */
+export type Env = z.infer<typeof envSchema>;
+
+/**
+ * Tüm ortam değişkenlerini ayrıştırır ve doğrular.
+ * Başlangıçta eksik veya geçersiz değişken varsa açıklayıcı hata fırlatır.
+ *
+ * Güvenlik:
+ * - Production ortamında placeholder değerler reddedilir
+ */
+export function loadEnv(): Env {
+  const result = envSchema.safeParse(process.env);
+
+  if (!result.success) {
+    const formatted = result.error.issues
+      .map((i) => `  ✗ ${i.path.join('.')}: ${i.message}`)
+      .join('\n');
+
+    throw new Error(
+      `\n❌ Environment validation failed:\n${formatted}\n\nPlease check your .env file.\n`,
+    );
+  }
+
+  const env = result.data;
+
+  // NEXT_PUBLIC_SUPABASE_URL'yi SUPABASE_URL olarak kullan
+  if (env.NEXT_PUBLIC_SUPABASE_URL) {
+    (env as Record<string, unknown>).SUPABASE_URL = env.NEXT_PUBLIC_SUPABASE_URL;
+  }
+
+  // Production güvenlik kontrolü: placeholder değerler kabul edilmez
+  if (env.NODE_ENV === 'production') {
+    const dangerousPlaceholders = [
+      { key: 'SUPABASE_URL', value: env.SUPABASE_URL, contains: 'placeholder' },
+      { key: 'SUPABASE_SERVICE_ROLE_KEY', value: env.SUPABASE_SERVICE_ROLE_KEY, contains: 'placeholder' },
+      { key: 'RESEND_API_KEY', value: env.RESEND_API_KEY, contains: 'placeholder' },
+      { key: 'IYZICO_API_KEY', value: env.IYZICO_API_KEY, contains: 'placeholder' },
+      { key: 'IYZICO_SECRET_KEY', value: env.IYZICO_SECRET_KEY, contains: 'placeholder' },
+      { key: 'JWT_SECRET', value: env.JWT_SECRET, contains: 'default-jwt-secret' },
+    ];
+
+    const violations = dangerousPlaceholders.filter((p) =>
+      p.value.includes(p.contains),
+    );
+
+    if (violations.length > 0) {
+      const keys = violations.map((v) => `  ✗ ${v.key}`).join('\n');
+      throw new Error(
+        `\n🚨 PRODUCTION SECURITY VIOLATION: Placeholder değerler production'da kullanılamaz:\n${keys}\n`,
+      );
+    }
+  }
+
+  return env;
+}
+
+/** Singleton — uygulama başlangıcında bir kez başlatılır */
+export const env: Env = loadEnv();

@@ -1,0 +1,105 @@
+/** Subscription plan tiers */
+export type PlanType = 'free' | 'flower' | 'oak';
+
+/** Subscription status */
+export type SubscriptionStatus = 'active' | 'cancelled' | 'expired' | 'trial';
+
+/** Billing cycle */
+export type BillingCycle = 'monthly' | 'yearly';
+
+/** User record from database */
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  avatar_url: string | null;
+  plan: PlanType;
+  plan_expires_at: string | null;
+  dream_count: number;
+  timezone: string;
+  created_at: string;
+  updated_at: string | null;
+}
+
+/** Public user profile (safe to expose) */
+export interface UserProfile {
+  id: string;
+  name: string;
+  avatar_url: string | null;
+  plan: PlanType;
+  dream_count: number;
+  created_at: string;
+}
+
+/** Auth registration input */
+export interface RegisterInput {
+  email: string;
+  password: string;
+  name: string;
+}
+
+/** Auth login input */
+export interface LoginInput {
+  email: string;
+  password: string;
+}
+
+/** Plan limits configuration */
+export const PLAN_LIMITS: Record<PlanType, {
+  maxDreams: number;
+  reminderIntervals: number[];
+  weeklyEmail: boolean;
+  shareCard: boolean;
+  aiAnalysis: boolean;
+  familySharing: number;
+  adFree: boolean;
+}> = {
+  free: {
+    maxDreams: 3,
+    reminderIntervals: [1],
+    weeklyEmail: false,
+    shareCard: false,
+    aiAnalysis: false,
+    familySharing: 0,
+    adFree: false,
+  },
+  flower: {
+    maxDreams: Infinity,
+    reminderIntervals: [1, 3, 6, 12],
+    weeklyEmail: true,
+    shareCard: true,
+    aiAnalysis: false,
+    familySharing: 0,
+    adFree: true,
+  },
+  oak: {
+    maxDreams: Infinity,
+    reminderIntervals: [1, 3, 6, 12],
+    weeklyEmail: true,
+    shareCard: true,
+    aiAnalysis: true,
+    familySharing: 3,
+    adFree: true,
+  },
+};
+
+/** Pricing configuration (TRY) */
+export const PLAN_PRICING: Record<Exclude<PlanType, 'free'>, {
+  monthly: number;
+  yearly: number;
+  name: string;
+  nameTr: string;
+}> = {
+  flower: {
+    monthly: 79,
+    yearly: 699,
+    name: 'Flower',
+    nameTr: 'Çiçek',
+  },
+  oak: {
+    monthly: 149,
+    yearly: 1299,
+    name: 'Oak',
+    nameTr: 'Meşe',
+  },
+};
