@@ -63,13 +63,12 @@ CNAME resend._domainkey       [Resend tarafından verilir]
 2. Sandbox API key'lerini al
 3. Webhook URL ayarla: `https://api.yourdomain.com/api/webhooks/iyzico`
 
-### Abonelik Planları (Iyzico Paneli)
-```
-Plan 1: Çiçek Aylık  → ₺79/ay
-Plan 2: Çiçek Yıllık → ₺699/yıl
-Plan 3: Meşe Aylık   → ₺149/ay
-Plan 4: Meşe Yıllık  → ₺1299/yıl
-```
+Webhook imzası (`X-IYZ-SIGNATURE-V3`) için entegrasyon@iyzico.com adresinden özelliği açtır.
+Kod tek çekim yapar, yinelenen abonelik planı tanımlamak gerekmez.
+
+**Satışı açmadan önce:** `iyzicoService.ts` içindeki alıcı telefonu, TCKN ve adres şu an yer
+tutucudur; gerçek bilgi toplanmalı. Akış sandbox'ta uçtan uca denenmeli. Sonra iki
+`PAYMENTS_ENABLED` değişkeni `true` yapılır.
 
 ---
 
@@ -86,7 +85,10 @@ Plan 4: Meşe Yıllık  → ₺1299/yıl
 ```
 NEXT_PUBLIC_SUPABASE_URL=https://xxx.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGc...
-NEXT_PUBLIC_API_URL=https://api.yourdomain.com
+NEXT_PUBLIC_API_URL=https://api.yourdomain.com/api
+NEXT_PUBLIC_APP_URL=https://yourdomain.com
+NEXT_PUBLIC_CONTACT_EMAIL=iletisim@yourdomain.com
+NEXT_PUBLIC_PAYMENTS_ENABLED=false
 ```
 
 ### Domain Ayarı
@@ -101,14 +103,20 @@ NEXT_PUBLIC_API_URL=https://api.yourdomain.com
 ### Otomatik Deploy
 1. [railway.app](https://railway.app) → New Project
 2. Deploy from GitHub repo
-3. Root Directory: `apps/api`
-4. Start Command: `npm start`
+3. Root Directory: deponun kökü (paylaşılan paket için gerekli)
+4. Build Command: `npm run build:api`
+5. Start Command: `npm start -w apps/api`
+6. Tek kopya (replica) çalıştır: rate limiter bellekte tutulur
 
 ### Environment Variables (Railway Dashboard)
 ```
 NODE_ENV=production
 API_PORT=4000
+API_URL=https://api.yourdomain.com
+TRUST_PROXY=1
+PAYMENTS_ENABLED=false
 SUPABASE_URL=https://xxx.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGc...
 SUPABASE_SERVICE_ROLE_KEY=eyJhbGc...
 RESEND_API_KEY=re_xxx
 RESEND_FROM_EMAIL=hayalhanem@yourdomain.com
@@ -149,6 +157,9 @@ CNAME   api     xxx.up.railway.app      300
 
 ## 8. Post-Deployment Kontrol Listesi
 
+- [ ] Yasal sayfalardaki köşeli parantezli yerler dolduruldu, hukukçu onayladı, `draft` kaldırıldı
+- [ ] Kayıtta e-posta doğrulaması açıldı (şu an `email_confirm: true`, adres doğrulanmıyor)
+- [ ] İlham sözlerinin kaynakları kontrol edildi
 - [ ] Supabase bağlantısı çalışıyor
 - [ ] Auth akışı (kayıt/giriş) çalışıyor
 - [ ] API endpoint'leri yanıt veriyor
@@ -173,5 +184,5 @@ CNAME   api     xxx.up.railway.app      300
 ### Health Check
 ```
 GET https://api.yourdomain.com/api/health
-→ { "status": "ok", "timestamp": "..." }
+→ { "success": true, "data": { "status": "healthy", ... } }
 ```

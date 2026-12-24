@@ -22,8 +22,7 @@ export default function Footer() {
             </Link>
             <p className="text-sm leading-relaxed mb-6">
               Hayallerini gökyüzüne bırak, zamanı geldiğinde sana umut dolu bir hatırlatma
-              olarak geri dönsün. İslami değerlerle harmanlanmış ilk dijital zaman
-              kapsülü.
+              olarak geri dönsün. İslami değerlerle harmanlanmış bir zaman kapsülü.
             </p>
           </div>
 

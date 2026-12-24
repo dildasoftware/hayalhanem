@@ -20,14 +20,6 @@ export default function AyetCard({ inspiration, className = '' }: AyetCardProps)
       <div className="absolute bottom-0 left-0 w-16 h-16 border-b-2 border-l-2 border-accent/30 rounded-bl-xl opacity-50 m-4" />
       <div className="absolute bottom-0 right-0 w-16 h-16 border-b-2 border-r-2 border-accent/30 rounded-br-xl opacity-50 m-4" />
 
-      {/* Background decoration */}
-      <div className="absolute inset-0 flex items-center justify-center opacity-5 pointer-events-none">
-        <CalligraphyAccent
-          variant="bismillah"
-          className="text-6xl md:text-7xl whitespace-nowrap text-accent"
-        />
-      </div>
-
       <div className="relative z-10 flex flex-col items-center text-center gap-6">
         {/* Arabic Text */}
         {inspiration.arabic_text && (

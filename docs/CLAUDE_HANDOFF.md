@@ -1,3 +1,5 @@
+> **Tarihsel belge.** 24 Aralık 2026'daki ilk durumu anlatır; buradaki hataların çoğu düzeltildi. Güncel durum için kökteki `CLAUDE.md`.
+
 # HayalHanem — Claude Geçiş & Teknik Devir Dökümanı
 
 > **Hazırlanma Tarihi:** 24 Aralık 2026  

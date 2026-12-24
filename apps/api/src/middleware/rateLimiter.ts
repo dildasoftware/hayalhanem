@@ -144,9 +144,9 @@ export const authRateLimiter = createRateLimiter({
 });
 
 /**
- * Pre-built rate limiter for general API endpoints (100 req / 15 min).
+ * Pre-built rate limiter for general API endpoints (300 req / 15 min).
  */
 export const apiRateLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
-  max: 100,
+  max: 300,
 });

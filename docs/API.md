@@ -172,7 +172,7 @@ Iyzico checkout oluşturur.
 ```json
 {
   "plan": "flower",
-  "billingCycle": "monthly"
+  "billing_cycle": "monthly"
 }
 ```
 
@@ -225,3 +225,37 @@ Platform istatistiklerini döner.
 - Genel: 100 istek/dakika/IP
 - Auth: 10 istek/dakika/IP
 - Webhook: Sınırsız (Iyzico IP'leri)
+
+---
+
+## Niyetler (Bearer)
+
+| Metot | Yol | Açıklama |
+|---|---|---|
+| GET | `/api/intentions` | Niyetler + `due_today`, `done_today`, `streak` |
+| POST | `/api/intentions` | `{ title, schedule, weekday?, month_day?, note?, email_prompt? }`; `schedule`: `daily`, `weekly`, `monthly`, `holy_days` |
+| PATCH | `/api/intentions/:id` | `{ title?, note?, is_active?, email_prompt? }` |
+| DELETE | `/api/intentions/:id` | Siler, günlük yazıları kalır |
+
+## Günlük (Bearer)
+
+| Metot | Yol | Açıklama |
+|---|---|---|
+| GET | `/api/journal?page=&limit=` | Yeniden eskiye |
+| POST | `/api/journal` | `{ content, intention_id?, entry_date? }`; niyet başına günde bir (409) |
+| PUT | `/api/journal/:id` | `{ content }` |
+| DELETE | `/api/journal/:id` | |
+
+## Hesap (Bearer)
+
+| Metot | Yol | Açıklama |
+|---|---|---|
+| GET | `/api/auth/export` | Kullanıcının tüm verisi |
+| DELETE | `/api/auth/account` | `{ password }`; kalıcı silme |
+
+## iyzico
+
+| Metot | Yol | Açıklama |
+|---|---|---|
+| POST | `/api/webhooks/iyzico/callback` | Tarayıcı dönüşü, `/abonelik?odeme=...` adresine yönlendirir |
+| POST | `/api/webhooks/iyzico` | Sunucu bildirimi, V3 imzası zorunlu |

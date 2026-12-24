@@ -10,11 +10,12 @@ HayalHanem, kullanıcıların hayallerini, dualarını ve isteklerini yazıp mü
 
 - 🌟 **Hayal Yazma & Mühürleme** — Hayallerini yaz, zaman kapsülüne koy
 - ⏰ **Akıllı Hatırlatma** — 1/3/6/12 ay sonra "Hayalin gerçekleşti mi?" maili
-- 📖 **İslami İlham** — Günlük ayet, hadis ve alim sözleri
+- 📖 **İslami İlham** — Günlük ayet, hadis ve dua
 - 📊 **Dashboard** — Hayallerini takip et, istatistiklerini gör
 - 🎉 **Kutlama** — Hayal gerçekleştiğinde özel kutlama animasyonu
-- 📱 **PWA** — Offline hayal yazabilme
-- 💳 **Abonelik** — Iyzico ile Türk kartıyla ödeme
+- 🤲 **Tekrarlayan niyetler ve manevi günlük** — Her gün, her Cuma, ayda bir ya da kandillerde
+- 🗓️ **Hicri takvim** — Diyanet dini günler listesiyle
+- 💳 **Abonelik** — iyzico kodu hazır, satış kapalı (`PAYMENTS_ENABLED=false`)
 
 ## 🏗️ Mimari
 
@@ -71,11 +72,7 @@ npm run dev:web   # Frontend → http://localhost:3000
 npm run dev:api   # Backend  → http://localhost:4000
 ```
 
-### Docker ile
-
-```bash
-docker-compose up -d
-```
+Supabase ayarlanmadan `npm run dev:web` tek başına **demo modunda** çalışır: veriler tarayıcıda tutulur, API gerekmez.
 
 ## 📁 Proje Yapısı
 
@@ -102,8 +99,8 @@ hayalhanem/
 | Plan   | Fiyat              | Özellikler                           |
 |--------|--------------------|------------------------------------- |
 | Tohum  | Ücretsiz           | 3 hayal, 1 ay hatırlatma             |
-| Çiçek  | ₺79/ay · ₺699/yıl  | Sınırsız, 1/3/6/12 ay, haftalık mail |
-| Meşe   | ₺149/ay · ₺1299/yıl | AI analiz, aile paylaşımı, PDF rapor |
+| Çiçek  | ₺79/ay · ₺699/yıl  | Sınırsız, 1/3/6/12 ay; haftalık mail (yakında) |
+| Meşe   | ₺149/ay · ₺1299/yıl | AI analiz ve aile paylaşımı (yakında) |
 
 ## 📋 API Dokümantasyonu
 
@@ -112,11 +109,7 @@ Detaylı API dokümantasyonu için: [docs/API.md](docs/API.md)
 ## 🧪 Test
 
 ```bash
-# Birim testleri
-npm run test
-
-# E2E testleri
-npm run test:e2e
+npm test   # API birim testleri + veritabanı şema testleri
 ```
 
 ## 🚢 Deployment
@@ -126,10 +119,6 @@ npm run test:e2e
 - **Database**: Supabase (managed)
 
 Detaylı deployment kılavuzu: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
-
-## 📄 Lisans
-
-MIT License — Detaylar için [LICENSE](LICENSE) dosyasına bakın.
 
 ---
 
