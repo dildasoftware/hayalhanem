@@ -1,204 +1,71 @@
-import { Metadata } from 'next';
+import type { Metadata } from 'next';
 import Link from 'next/link';
-import StarField from '../components/animations/StarField';
-import MoonRise from '../components/animations/MoonRise';
-import InspirationSlider from '../components/animations/InspirationSlider';
-import GeometricPattern from '../components/islamic/GeometricPattern';
-import Header from '../components/layout/Header';
+import NightJourney from '../components/landing/NightJourney';
+import Tonight from '../components/landing/Tonight';
 import Footer from '../components/layout/Footer';
+import Header from '../components/layout/Header';
 
 export const metadata: Metadata = {
-  title: 'HayalHanem | Hayallerini Gökyüzüne Bırak',
-  description: 'İslami değerlerle harmanlanmış bir zaman kapsülü.',
+  title: { absolute: 'HayalHanem: hayalini göğe bırak' },
+  description:
+    'Hayalini bugün yaz ve mühürle, zamanı gelince sana mektup olarak dönsün. Hicri takvimli manevi günlük.',
 };
 
 export default function LandingPage() {
-  const mockInspirations = [
-    {
-      id: '1',
-      text: 'Olur ki hoşunuza gitmeyen bir şey sizin için hayırlıdır ve olur ki sevdiğiniz bir şey de sizin için şerdir. Allah bilir de siz bilmezsiniz.',
-      arabic_text: 'وَعَسَىٰ أَن تَكْرَهُوا شَيْئًا وَهُوَ خَيْرٌ لَّكُمْ',
-      source: 'Bakara Suresi, 216',
-    },
-    {
-      id: '2',
-      text: 'Şüphesiz her zorlukla beraber bir kolaylık vardır.',
-      arabic_text: 'فَإِنَّ مَعَ الْعُسْرِ يُسْرًا',
-      source: 'İnşirah Suresi, 5',
-    },
-    {
-      id: '3',
-      text: 'Allah, kimseye gücünün yettiğinden fazlasını yüklemez.',
-      arabic_text: 'لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا',
-      source: 'Bakara Suresi, 286',
-    },
-  ];
-
   return (
-    <div className="min-h-screen bg-primary overflow-x-hidden selection:bg-accent/30 selection:text-surface">
+    <>
       <Header />
+      <main>
+        <NightJourney />
+        <Tonight />
 
-      {/* Hero Section */}
-      <section className="relative min-h-screen flex items-center pt-20 pb-32 overflow-hidden">
-        <StarField />
-        <div className="absolute top-20 right-[10%] md:right-[20%] opacity-80">
-          <MoonRise />
-        </div>
-
-        <div className="container mx-auto px-4 relative z-10">
-          <div className="max-w-4xl mx-auto text-center mt-12 md:mt-20">
-            <div className="inline-block px-4 py-1.5 rounded-full border border-accent/30 bg-accent/10 text-accent font-medium text-sm tracking-widest uppercase mb-8 backdrop-blur-sm animate-fade-in-up">
-              DİJİTAL ZAMAN KAPSÜLÜ
-            </div>
-
-            <h1
-              className="text-5xl md:text-7xl lg:text-8xl font-playfair font-bold text-surface leading-tight mb-8 animate-fade-in-up"
-              style={{ animationDelay: '0.1s' }}
-            >
-              Hayallerini{' '}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-accent to-[#e6d08c]">
-                Gökyüzüne
-              </span>{' '}
-              Bırak
-            </h1>
-
-            <p
-              className="text-xl md:text-2xl font-crimson text-surface/80 leading-relaxed mb-12 max-w-2xl mx-auto animate-fade-in-up"
-              style={{ animationDelay: '0.2s' }}
-            >
-              Bugün niyet et, mühürle ve zamana bırak. Günü geldiğinde sana umut dolu bir
-              hatırlatma olarak geri dönsün.
-            </p>
-
-            <div
-              className="flex flex-col sm:flex-row items-center justify-center gap-5 animate-fade-in-up"
-              style={{ animationDelay: '0.3s' }}
-            >
-              <Link
-                href="/hayal-yaz"
-                className="px-8 py-4 w-full sm:w-auto bg-accent text-primary text-lg font-medium rounded-full hover:bg-accent/90 transform hover:scale-105 transition-all shadow-glow text-center"
+        <section className="bg-cini py-24 text-white md:py-32">
+          <figure className="sayfa">
+            <blockquote>
+              <p
+                lang="ar"
+                dir="rtl"
+                className="font-arapca text-4xl leading-[2] md:text-6xl md:leading-[2]"
               >
-                İlk Hayalini Mühürle ✨
+                وَإِذَا سَأَلَكَ عِبَادِي عَنِّي فَإِنِّي قَرِيبٌ
+              </p>
+              <p className="mt-8 max-w-2xl text-2xl md:text-3xl">
+                Kullarım sana beni sorduğunda, şüphesiz ben çok yakınım.
+              </p>
+            </blockquote>
+            <figcaption className="mt-4 text-xl text-white/85">
+              Bakara Suresi, 186
+            </figcaption>
+          </figure>
+        </section>
+
+        <section className="bg-kagit py-24 md:py-32">
+          <div className="sayfa grid gap-14 md:grid-cols-[1.1fr_1fr] md:gap-20">
+            <div>
+              <h2 className="text-baslik">Her gün küçük bir niyet</h2>
+              <p className="mt-5 max-w-lg text-xl">
+                Her sabah, her Cuma ya da her kandilde tekrarlanacak bir niyet seç. O gün
+                geldiğinde hatırlatırız, sen birkaç satır yazarsın. Üst üste yazdıkça
+                tesbihin tamamlanır.
+              </p>
+              <Link href="/gunluk" className="bag mt-6 inline-block text-xl">
+                Günlüğe göz at
               </Link>
-              <Link
-                href="/nasil-calisir"
-                className="px-8 py-4 w-full sm:w-auto bg-white/5 text-surface border border-white/10 text-lg font-medium rounded-full hover:bg-white/10 transition-all text-center"
-              >
-                Nasıl Çalışır?
+            </div>
+            <div>
+              <h2 className="text-baslik">Yazdıkların sende kalır</h2>
+              <p className="mt-5 max-w-lg text-xl">
+                Diğer kullanıcılar yazdıklarını göremez, reklam için kullanılmaz. Hepsini
+                tek dosyada indirebilir ya da hesabını tamamen silebilirsin.
+              </p>
+              <Link href="/gizlilik" className="bag mt-6 inline-block text-xl">
+                Gizliliği oku
               </Link>
             </div>
           </div>
-        </div>
-
-        {/* Scroll indicator */}
-        <div className="absolute bottom-10 left-1/2 -translate-x-1/2 animate-bounce flex flex-col items-center opacity-50">
-          <span className="text-xs text-surface/60 uppercase tracking-widest mb-2 font-medium">
-            Keşfet
-          </span>
-          <svg
-            className="w-5 h-5 text-surface/60"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-              d="M19 14l-7 7m0 0l-7-7m7 7V3"
-            />
-          </svg>
-        </div>
-      </section>
-
-      {/* Inspiration Slider Section */}
-      <section className="py-24 bg-primary relative border-t border-white/5">
-        <GeometricPattern opacity={0.02} />
-        <div className="container mx-auto px-4 relative z-10">
-          <InspirationSlider items={mockInspirations} />
-        </div>
-      </section>
-
-      {/* Features Section */}
-      <section className="py-32 bg-[#0a1532] relative">
-        <div className="container mx-auto px-4">
-          <div className="text-center mb-20">
-            <h2 className="text-4xl md:text-5xl font-playfair font-bold text-surface mb-6">
-              Neden HayalHanem?
-            </h2>
-            <p className="text-xl font-crimson text-surface/70 max-w-2xl mx-auto">
-              Sadece bir not defteri değil, manevi bir yolculuk arkadaşı.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {/* Feature 1 */}
-            <div className="bg-white/5 border border-white/10 p-8 rounded-3xl hover:bg-white/10 transition-colors group">
-              <div className="w-14 h-14 bg-accent/20 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-                <span className="text-2xl">⏳</span>
-              </div>
-              <h3 className="text-2xl font-playfair font-bold text-surface mb-4">
-                Zaman Kapsülü
-              </h3>
-              <p className="text-surface/70 font-crimson text-lg leading-relaxed">
-                Hayallerini yaz ve mühürle. Seçtiğin aralıklarla (1, 3, 6, 12 ay) sistem
-                sana o günkü hissiyatını hatırlatsın.
-              </p>
-            </div>
-
-            {/* Feature 2 */}
-            <div className="bg-white/5 border border-white/10 p-8 rounded-3xl hover:bg-white/10 transition-colors group">
-              <div className="w-14 h-14 bg-accent/20 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-                <span className="text-2xl">📖</span>
-              </div>
-              <h3 className="text-2xl font-playfair font-bold text-surface mb-4">
-                İslami İlham
-              </h3>
-              <p className="text-surface/70 font-crimson text-lg leading-relaxed">
-                Her gün yeni bir ayet, hadis ya da dua. Kandilleri hicri takvimle birlikte
-                takip et.
-              </p>
-            </div>
-
-            {/* Feature 3 */}
-            <div className="bg-white/5 border border-white/10 p-8 rounded-3xl hover:bg-white/10 transition-colors group">
-              <div className="w-14 h-14 bg-accent/20 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-                <span className="text-2xl">🔒</span>
-              </div>
-              <h3 className="text-2xl font-playfair font-bold text-surface mb-4">
-                Mahremiyet
-              </h3>
-              <p className="text-surface/70 font-crimson text-lg leading-relaxed">
-                Yazdıklarını diğer kullanıcılar göremez, reklam için kullanılmaz.
-                İstediğin an verini indirir ya da hesabını tamamen silersin.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* CTA Section */}
-      <section className="py-32 relative overflow-hidden">
-        <GeometricPattern opacity={0.05} color="#c9a84c" />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-accent/10 rounded-full blur-[100px] pointer-events-none"></div>
-
-        <div className="container mx-auto px-4 relative z-10 text-center">
-          <h2 className="text-5xl font-playfair font-bold text-surface mb-8">
-            Kendi Zaman Kapsülünü Oluştur
-          </h2>
-          <p className="text-2xl font-crimson text-surface/80 mb-12 max-w-2xl mx-auto">
-            İlk hayalini mühürlemek için ücretsiz hesap oluştur.
-          </p>
-          <Link
-            href="/kayit"
-            className="inline-block px-10 py-5 bg-accent text-primary text-xl font-bold rounded-full hover:bg-accent/90 transform hover:scale-105 transition-all shadow-[0_0_40px_rgba(201,168,76,0.4)]"
-          >
-            Hemen Başla
-          </Link>
-        </div>
-      </section>
-
+        </section>
+      </main>
       <Footer />
-    </div>
+    </>
   );
 }

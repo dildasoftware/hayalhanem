@@ -6,6 +6,7 @@ import { supabase, isDemoMode } from '../../lib/supabase';
 import { registerUser } from '../../lib/api';
 import Input from '../ui/Input';
 import Button from '../ui/Button';
+import Notice from '../ui/Notice';
 
 export default function RegisterForm() {
   const [name, setName] = useState('');
@@ -60,12 +61,8 @@ export default function RegisterForm() {
   };
 
   return (
-    <form onSubmit={handleRegister} className="space-y-6 w-full max-w-sm">
-      {error && (
-        <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-sm">
-          {error}
-        </div>
-      )}
+    <form onSubmit={handleRegister} className="w-full space-y-5">
+      {error && <Notice tone="error">{error}</Notice>}
 
       <Input
         label="Adın soyadın"
@@ -107,8 +104,8 @@ export default function RegisterForm() {
         disabled={loading}
       />
 
-      <Button type="submit" variant="gold" className="w-full" loading={loading}>
-        Kayıt Ol
+      <Button type="submit" variant="primary" className="w-full" loading={loading}>
+        Kayıt ol
       </Button>
     </form>
   );

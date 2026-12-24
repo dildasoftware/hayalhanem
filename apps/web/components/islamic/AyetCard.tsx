@@ -1,54 +1,26 @@
-import { InspirationItem } from '../animations/InspirationSlider';
-import CalligraphyAccent from './CalligraphyAccent';
+import type { Inspiration } from '@hayalhanem/shared';
 
-interface AyetCardProps {
-  inspiration: InspirationItem;
-  className?: string;
-}
-
-/**
- * Beautiful display card for Ayet/Hadith quotes with glassmorphism
- */
-export default function AyetCard({ inspiration, className = '' }: AyetCardProps) {
+/** Tek ayet, hadis ya da dua. Arapça metin ayrı satırda ve kendi yazı tipiyle. */
+export default function AyetCard({
+  inspiration,
+}: {
+  inspiration: Pick<Inspiration, 'text' | 'arabic_text' | 'source'>;
+}) {
   return (
-    <div
-      className={`relative overflow-hidden rounded-2xl bg-primary/40 backdrop-blur-md border border-white/10 p-8 shadow-2xl ${className}`}
-    >
-      {/* Decorative corners */}
-      <div className="absolute top-0 left-0 w-16 h-16 border-t-2 border-l-2 border-accent/30 rounded-tl-xl opacity-50 m-4" />
-      <div className="absolute top-0 right-0 w-16 h-16 border-t-2 border-r-2 border-accent/30 rounded-tr-xl opacity-50 m-4" />
-      <div className="absolute bottom-0 left-0 w-16 h-16 border-b-2 border-l-2 border-accent/30 rounded-bl-xl opacity-50 m-4" />
-      <div className="absolute bottom-0 right-0 w-16 h-16 border-b-2 border-r-2 border-accent/30 rounded-br-xl opacity-50 m-4" />
-
-      <div className="relative z-10 flex flex-col items-center text-center gap-6">
-        {/* Arabic Text */}
+    <figure>
+      <blockquote>
         {inspiration.arabic_text && (
-          <div className="w-full">
-            <p
-              dir="rtl"
-              lang="ar"
-              className="text-3xl md:text-4xl font-amiri text-accent leading-loose drop-shadow-md"
-            >
-              {inspiration.arabic_text}
-            </p>
-            <div className="flex justify-center mt-6">
-              <CalligraphyAccent variant="divider" className="w-32 text-accent/50" />
-            </div>
-          </div>
+          <p
+            lang="ar"
+            dir="rtl"
+            className="font-arapca text-4xl leading-[2] md:text-6xl md:leading-[1.9]"
+          >
+            {inspiration.arabic_text}
+          </p>
         )}
-
-        {/* Turkish Text */}
-        <p className="text-lg md:text-xl font-crimson text-surface leading-relaxed max-w-2xl mx-auto">
-          "{inspiration.text}"
-        </p>
-
-        {/* Source */}
-        <div className="mt-4 pt-4 border-t border-white/10 w-full max-w-xs mx-auto">
-          <span className="inline-block px-4 py-1 rounded-full bg-accent/10 border border-accent/20 text-accent text-sm font-medium tracking-wider uppercase">
-            {inspiration.source}
-          </span>
-        </div>
-      </div>
-    </div>
+        <p className="mt-8 max-w-3xl text-2xl md:text-3xl">{inspiration.text}</p>
+      </blockquote>
+      <figcaption className="mt-4 text-xl text-white/85">{inspiration.source}</figcaption>
+    </figure>
   );
 }

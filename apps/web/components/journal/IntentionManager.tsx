@@ -13,6 +13,7 @@ import Button from '../ui/Button';
 import Input from '../ui/Input';
 import Modal from '../ui/Modal';
 import Notice from '../ui/Notice';
+import Tesbih from './Tesbih';
 
 const SCHEDULES: { value: IntentionSchedule; label: string }[] = [
   { value: 'daily', label: 'Her gün' },
@@ -23,7 +24,7 @@ const SCHEDULES: { value: IntentionSchedule; label: string }[] = [
 // Hafta Pazartesi başlar; değerler JS gün numarasıdır (0 = Pazar)
 const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 const selectClass =
-  'rounded-xl border border-white/15 bg-primary-800 px-4 py-3 text-surface focus:outline-none focus:ring-2 focus:ring-accent/50';
+  'rounded-md border-2 border-murekkep/25 bg-kagit px-3 py-2.5 text-xl hover:border-murekkep/45';
 
 export default function IntentionManager({
   intentions,
@@ -77,7 +78,7 @@ export default function IntentionManager({
   return (
     <section aria-labelledby="intentions-heading" className="space-y-5">
       <div className="flex items-center justify-between gap-4">
-        <h2 id="intentions-heading" className="text-2xl font-playfair font-semibold">
+        <h2 id="intentions-heading" className="text-ara">
           Niyetlerim
         </h2>
         {!adding && (
@@ -90,12 +91,10 @@ export default function IntentionManager({
       {error && <Notice tone="error">{error}</Notice>}
 
       {adding && (
-        <form
-          onSubmit={add}
-          className="rounded-2xl border border-accent/30 bg-accent/5 p-5 space-y-5"
-        >
+        <form onSubmit={add} className="space-y-5 bg-kagit p-5">
           <Input
-            label="Niyetin (örn. bugün üç şeye şükret)"
+            label="Niyetin"
+            placeholder="Bugün üç şeye şükret"
             value={title}
             maxLength={200}
             onChange={(e) => setTitle(e.target.value)}
@@ -103,7 +102,7 @@ export default function IntentionManager({
           />
           <div className="flex flex-wrap gap-3">
             <label className="flex flex-col gap-1">
-              <span className="text-surface/70">Ne zaman?</span>
+              <span className="text-murekkep/80">Ne zaman?</span>
               <select
                 className={selectClass}
                 value={schedule}
@@ -118,7 +117,7 @@ export default function IntentionManager({
             </label>
             {schedule === 'weekly' && (
               <label className="flex flex-col gap-1">
-                <span className="text-surface/70">Hangi gün?</span>
+                <span className="text-murekkep/80">Hangi gün?</span>
                 <select
                   className={selectClass}
                   value={weekday}
@@ -134,7 +133,7 @@ export default function IntentionManager({
             )}
             {schedule === 'monthly' && (
               <label className="flex flex-col gap-1">
-                <span className="text-surface/70">Ayın kaçı?</span>
+                <span className="text-murekkep/80">Ayın kaçı?</span>
                 <select
                   className={selectClass}
                   value={monthDay}
@@ -152,7 +151,7 @@ export default function IntentionManager({
           <label className="flex items-center gap-3">
             <input
               type="checkbox"
-              className="h-5 w-5 accent-accent"
+              className="h-5 w-5 accent-[#C21F3A]"
               checked={emailPrompt}
               onChange={(e) => setEmailPrompt(e.target.checked)}
             />
@@ -161,7 +160,7 @@ export default function IntentionManager({
           <div className="flex gap-3">
             <Button
               type="submit"
-              variant="gold"
+              variant="primary"
               size="sm"
               loading={busy}
               disabled={!title.trim()}
@@ -181,25 +180,26 @@ export default function IntentionManager({
       )}
 
       {intentions.length === 0 && !adding ? (
-        <p className="text-surface/70">
+        <p className="text-murekkep/80">
           Tekrar eden bir niyetin yok. Küçük ve devamlı olanı seçmek iyi bir başlangıç.
         </p>
       ) : (
-        <ul className="space-y-3">
+        <ul>
           {intentions.map((i) => (
             <li
               key={i.id}
-              className={`rounded-2xl border border-white/10 bg-white/5 p-5 ${i.is_active ? '' : 'opacity-70'}`}
+              className={`border-t-2 border-murekkep/15 py-5 ${i.is_active ? '' : 'opacity-70'}`}
             >
-              <p className="text-lg break-words">{i.title}</p>
-              <p className="text-surface/70">
+              <p className="break-words text-xl font-bold">{i.title}</p>
+              <p className="text-murekkep/80">
                 {describeSchedule(i)}
-                {i.is_active ? i.streak > 0 && ` · seri: ${i.streak}` : ' · duraklatıldı'}
+                {!i.is_active && ', duraklatıldı'}
               </p>
-              <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-surface/80">
+              {i.is_active && <Tesbih streak={i.streak} />}
+              <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-murekkep/80">
                 <button
                   disabled={busy}
-                  className="hover:text-accent"
+                  className="hover:text-lal"
                   onClick={() =>
                     run(() => updateIntention(i.id, { is_active: !i.is_active }))
                   }
@@ -208,7 +208,7 @@ export default function IntentionManager({
                 </button>
                 <button
                   disabled={busy}
-                  className="hover:text-accent"
+                  className="hover:text-lal"
                   onClick={() =>
                     run(() => updateIntention(i.id, { email_prompt: !i.email_prompt }))
                   }
@@ -217,7 +217,7 @@ export default function IntentionManager({
                 </button>
                 <button
                   disabled={busy}
-                  className="hover:text-red-300"
+                  className="hover:text-lal"
                   onClick={() => setToDelete(i)}
                 >
                   Sil
@@ -229,7 +229,7 @@ export default function IntentionManager({
       )}
 
       <Modal isOpen={!!toDelete} onClose={() => setToDelete(null)} title="Niyeti sil">
-        <p className="mb-6 text-surface/80">
+        <p className="mb-6 text-murekkep/80">
           “{toDelete?.title}” silinecek. Bu niyet için yazdığın günlük sayfaları sende
           kalır.
         </p>

@@ -1,184 +1,167 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import type { DreamStatus } from '@hayalhanem/shared';
+import {
+  daysBetween,
+  holyDayOn,
+  nextHolyDay,
+  toHijri,
+  type DreamStatus,
+} from '@hayalhanem/shared';
 import { useLoad } from '../../hooks/useLoad';
-import { getDashboardStats, getDreams } from '../../lib/api';
-import { formatDate } from '../../lib/date';
+import { getDreams } from '../../lib/api';
+import { todayIstanbul } from '../../lib/date';
 import TodayIntentions from '../journal/TodayIntentions';
 import Button from '../ui/Button';
 import Notice from '../ui/Notice';
-import DreamCard from './DreamCard';
-import TodayCard from './TodayCard';
+import DreamRow from './DreamRow';
+import DreamSky from './DreamSky';
 
-const PAGE_SIZE = 9;
+const PAGE_SIZE = 8;
 const FILTERS: { status: DreamStatus; label: string }[] = [
-  { status: 'active', label: 'Mühürlü' },
+  { status: 'active', label: 'Gökte' },
   { status: 'fulfilled', label: 'Gerçekleşen' },
 ];
 
 export default function Dashboard() {
+  const [today, setToday] = useState<string | null>(null);
+  useEffect(() => setToday(todayIstanbul()), []);
   const [status, setStatus] = useState<DreamStatus>('active');
   const [page, setPage] = useState(1);
-  const stats = useLoad(async () => (await getDashboardStats()).data!);
-  const dreams = useLoad(() => getDreams(page, PAGE_SIZE, status), `${status}-${page}`);
+  const sky = useLoad(async () => {
+    const [active, fulfilled] = await Promise.all([
+      getDreams(1, 40, 'active'),
+      getDreams(1, 9, 'fulfilled'),
+    ]);
+    return { active, fulfilled };
+  });
+  const list = useLoad(() => getDreams(page, PAGE_SIZE, status), `${status}-${page}`);
 
-  const isNew = stats.data?.totalDreams === 0;
+  const count = sky.data?.active.total ?? 0;
+  const holy = today ? nextHolyDay(today) : null;
 
   return (
-    <div className="container mx-auto px-4 space-y-12">
-      <header className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-        <div>
-          <h1 className="text-4xl font-playfair font-bold text-surface mb-2">
-            Hayallerim
+    <>
+      <section className="gece relative h-[92svh] min-h-[620px] overflow-hidden bg-gece text-white md:h-[84svh]">
+        {today && sky.data && (
+          <DreamSky
+            today={today}
+            active={sky.data.active.data ?? []}
+            fulfilled={sky.data.fulfilled.data ?? []}
+          />
+        )}
+        <div className="sayfa pointer-events-none relative pt-28">
+          <h1 className="max-w-[14ch] text-baslik">
+            {!sky.data
+              ? 'Göğün açılıyor'
+              : count === 0
+                ? 'Göğün ilk yıldızını bekliyor'
+                : `Göğünde ${count} hayal parlıyor`}
           </h1>
-          <p className="text-surface/70 text-lg">
-            Zaman kapsülüne bıraktığın umut tohumları.
-          </p>
+          {today && (
+            <p className="mt-3 text-xl">
+              {toHijri(today).label}
+              {holyDayOn(today)
+                ? `. Bugün ${holyDayOn(today)!.name}.`
+                : holy && `. ${holy.name} ${daysBetween(today, holy.date)} gün sonra.`}
+            </p>
+          )}
+          <Link
+            href="/hayal-yaz"
+            className="pointer-events-auto mt-5 inline-block rounded-md bg-lal px-6 py-3 text-xl font-bold transition-colors hover:bg-lal-koyu"
+          >
+            Yeni hayal bırak
+          </Link>
         </div>
-        <Link
-          href="/hayal-yaz"
-          className="px-6 py-3 bg-accent text-primary font-semibold rounded-full hover:bg-accent-400 transition-colors text-center"
-        >
-          Yeni hayal mühürle
-        </Link>
-      </header>
+      </section>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <TodayCard />
-        <section
-          aria-label="Özet"
-          aria-busy={stats.loading}
-          className="rounded-2xl border border-white/10 bg-white/5 p-6"
-        >
-          {stats.error ? (
-            <Notice tone="error" onRetry={stats.reload}>
-              {stats.error}
+      <div className="sayfa space-y-20 py-16 md:py-24">
+        {sky.error && (
+          <Notice tone="error" onRetry={sky.reload}>
+            {sky.error}
+          </Notice>
+        )}
+
+        <TodayIntentions />
+
+        <section aria-labelledby="dreams-heading">
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-4">
+            <h2 id="dreams-heading" className="text-baslik">
+              Hayal defterin
+            </h2>
+            <div className="flex gap-6 text-xl">
+              {FILTERS.map((f) => (
+                <button
+                  key={f.status}
+                  aria-pressed={status === f.status}
+                  onClick={() => {
+                    setStatus(f.status);
+                    setPage(1);
+                  }}
+                  className="border-b-4 border-transparent pb-1 aria-pressed:border-lal aria-pressed:font-bold"
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {list.error ? (
+            <Notice tone="error" onRetry={list.reload}>
+              {list.error}
             </Notice>
+          ) : !list.data || !today ? (
+            <p className="py-8 text-xl">Defterin açılıyor…</p>
+          ) : list.data.total === 0 ? (
+            <p className="max-w-lg py-8 text-xl">
+              {status === 'active' ? (
+                <>
+                  Defterin boş.{' '}
+                  <Link href="/hayal-yaz" className="bag">
+                    Gelecekteki sana ilk mektubunu yaz
+                  </Link>
+                </>
+              ) : (
+                'Bir hayaline “gerçekleşti” dediğinde burada, göğünde de safran renginde görünecek.'
+              )}
+            </p>
           ) : (
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
-              <div>
-                <dt className="text-surface/70">Mühürlü hayal</dt>
-                <dd className="text-4xl font-playfair font-bold text-surface">
-                  {stats.data?.activeDreams ?? '–'}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-surface/70">Gerçekleşen</dt>
-                <dd className="text-4xl font-playfair font-bold text-accent">
-                  {stats.data?.fulfilledDreams ?? '–'}
-                </dd>
-              </div>
-              <div className="col-span-2 border-t border-white/10 pt-4">
-                <dt className="inline text-surface/70">Sıradaki hatırlatma: </dt>
-                <dd className="inline text-surface">
-                  {stats.data?.nextReminder ? formatDate(stats.data.nextReminder) : 'yok'}
-                </dd>
-              </div>
-            </dl>
+            <>
+              <ul aria-busy={list.loading}>
+                {list.data.data?.map((dream) => (
+                  <li key={dream.id}>
+                    <DreamRow dream={dream} today={today} />
+                  </li>
+                ))}
+              </ul>
+              {list.data.totalPages > 1 && (
+                <nav aria-label="Sayfalar" className="mt-6 flex items-center gap-4">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={page === 1}
+                    onClick={() => setPage(page - 1)}
+                  >
+                    Önceki
+                  </Button>
+                  <span>
+                    {page} / {list.data.totalPages}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={page >= list.data.totalPages}
+                    onClick={() => setPage(page + 1)}
+                  >
+                    Sonraki
+                  </Button>
+                </nav>
+              )}
+            </>
           )}
         </section>
       </div>
-
-      <TodayIntentions />
-
-      <section aria-labelledby="dreams-heading">
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-          <h2 id="dreams-heading" className="text-2xl font-playfair font-semibold">
-            Kapsülün
-          </h2>
-          <div className="flex gap-2">
-            {FILTERS.map((f) => (
-              <button
-                key={f.status}
-                aria-pressed={status === f.status}
-                onClick={() => {
-                  setStatus(f.status);
-                  setPage(1);
-                }}
-                className={`px-4 py-2 rounded-full transition-colors ${
-                  status === f.status
-                    ? 'bg-accent text-primary font-semibold'
-                    : 'bg-white/5 text-surface/80 hover:bg-white/10'
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {dreams.error ? (
-          <Notice tone="error" onRetry={dreams.reload}>
-            {dreams.error}
-          </Notice>
-        ) : !dreams.data ? (
-          <p className="text-surface/70 py-12 text-center">Hayallerin getiriliyor…</p>
-        ) : dreams.data.total === 0 ? (
-          <div className="rounded-2xl border border-dashed border-white/20 p-10 text-center">
-            <p className="text-xl font-playfair mb-2">
-              {isNew
-                ? 'Henüz bir hayal mühürlemedin'
-                : status === 'active'
-                  ? 'Mühürlü hayalin yok'
-                  : 'Henüz gerçekleşen hayalin yok'}
-            </p>
-            <p className="text-surface/70 mb-6">
-              {status === 'active'
-                ? 'Gelecekteki sana birkaç satır bırak.'
-                : 'Bir hayalin gerçekleştiğinde burada parlayacak.'}
-            </p>
-            {status === 'active' && (
-              <Link
-                href="/hayal-yaz"
-                className="text-accent underline underline-offset-4"
-              >
-                Hayal yazmaya başla
-              </Link>
-            )}
-          </div>
-        ) : (
-          <>
-            <ul
-              className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3"
-              aria-busy={dreams.loading}
-            >
-              {dreams.data.data?.map((dream) => (
-                <li key={dream.id}>
-                  <DreamCard dream={dream} />
-                </li>
-              ))}
-            </ul>
-            {dreams.data.totalPages > 1 && (
-              <nav
-                aria-label="Sayfalar"
-                className="mt-8 flex items-center justify-center gap-4"
-              >
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={page === 1}
-                  onClick={() => setPage(page - 1)}
-                >
-                  Önceki
-                </Button>
-                <span className="text-surface/70">
-                  {page} / {dreams.data.totalPages}
-                </span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={page >= dreams.data.totalPages}
-                  onClick={() => setPage(page + 1)}
-                >
-                  Sonraki
-                </Button>
-              </nav>
-            )}
-          </>
-        )}
-      </section>
-    </div>
+    </>
   );
 }

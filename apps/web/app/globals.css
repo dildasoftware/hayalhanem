@@ -1,173 +1,71 @@
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,500;1,600;1,700&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,200;0,300;0,400;0,500;0,600;0,700;0,800;1,200;1,300;1,400;1,500;1,600;1,700&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400;1,700&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --color-primary: #0d1b3e;
-  --color-accent: #c9a84c;
-  --color-surface: #faf8f3;
-  --color-glow: #1a3a6e;
-  --color-night-deep: #070c18;
-  --color-night-mid: #0d1528;
-  --color-night-light: #1a2744;
-  --font-playfair: 'Playfair Display', serif;
-  --font-crimson: 'Crimson Pro', serif;
-  --font-amiri: 'Amiri', serif;
-}
-
 @layer base {
-  html {
-    scroll-behavior: smooth;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-  }
-
   body {
-    @apply font-crimson text-surface bg-primary;
-    overflow-x: hidden;
+    @apply bg-ay font-sans text-lg text-murekkep antialiased;
+    overflow-x: clip;
   }
 
-  h1, h2, h3, h4, h5, h6 {
-    @apply font-playfair;
+  h1,
+  h2,
+  h3 {
+    @apply font-display font-normal;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
   }
 
   ::selection {
-    background-color: rgba(201, 168, 76, 0.3);
-    color: #faf8f3;
+    background: #f6b93b;
+    color: #14215c;
   }
 
-  ::-moz-selection {
-    background-color: rgba(201, 168, 76, 0.3);
-    color: #faf8f3;
+  :focus-visible {
+    outline: 3px solid #f6b93b;
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
   }
 }
 
 @layer components {
-  .glass {
-    @apply bg-white/5 backdrop-blur-md border border-white/10;
+  /* Metin içi bağlantı */
+  .bag {
+    @apply text-cini underline decoration-cini/40 decoration-2 underline-offset-4 transition-colors hover:decoration-cini;
+  }
+  .gece .bag {
+    @apply text-safran-acik decoration-safran/50 hover:decoration-safran;
   }
 
-  .glass-strong {
-    @apply bg-white/10 backdrop-blur-xl border border-white/15;
+  /* Mektup kâğıdı: satır çizgileri metnin satır yüksekliğiyle aynı ritimde */
+  .satirli {
+    line-height: 2.25rem !important;
+    background-image: linear-gradient(
+      transparent calc(100% - 1px),
+      rgb(20 33 92 / 0.14) 1px
+    );
+    background-size: 100% 2.25rem;
+    background-attachment: local;
   }
 
-  .glass-card {
-    @apply bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl;
-  }
-
-  .text-gradient-gold {
-    @apply bg-gradient-to-r from-accent-300 via-accent to-accent-600 bg-clip-text text-transparent;
-  }
-
-  .text-gradient-night {
-    @apply bg-gradient-to-r from-primary-300 via-glow to-primary-600 bg-clip-text text-transparent;
-  }
-
-  .glow-accent {
-    box-shadow: 0 0 30px rgba(201, 168, 76, 0.2), 0 0 60px rgba(201, 168, 76, 0.1);
-  }
-
-  .glow-primary {
-    box-shadow: 0 0 30px rgba(26, 58, 110, 0.3), 0 0 60px rgba(26, 58, 110, 0.15);
-  }
-
-  .islamic-border {
-    border-image: repeating-linear-gradient(
-      90deg,
-      #c9a84c 0px,
-      #c9a84c 8px,
-      transparent 8px,
-      transparent 16px,
-      #c9a84c 16px,
-      #c9a84c 20px,
-      transparent 20px,
-      transparent 28px
-    ) 1;
-  }
-
-  .star-dot {
-    @apply w-1 h-1 bg-white rounded-full absolute;
-    animation: star-twinkle var(--twinkle-duration, 4s) ease-in-out infinite;
-    animation-delay: var(--twinkle-delay, 0s);
+  .sayfa {
+    @apply mx-auto w-full max-w-6xl px-5 md:px-8;
   }
 }
 
-@layer utilities {
-  .scrollbar-thin {
-    scrollbar-width: thin;
-    scrollbar-color: rgba(201, 168, 76, 0.3) transparent;
-  }
-
-  .scrollbar-thin::-webkit-scrollbar {
-    width: 6px;
-  }
-
-  .scrollbar-thin::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  .scrollbar-thin::-webkit-scrollbar-thumb {
-    background-color: rgba(201, 168, 76, 0.3);
-    border-radius: 3px;
-  }
-
-  .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(201, 168, 76, 0.5);
-  }
-
-  .scrollbar-none {
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-  }
-
-  .scrollbar-none::-webkit-scrollbar {
-    display: none;
-  }
-
-  .text-balance {
-    text-wrap: balance;
-  }
-
-  .animate-delay-100 { animation-delay: 100ms; }
-  .animate-delay-200 { animation-delay: 200ms; }
-  .animate-delay-300 { animation-delay: 300ms; }
-  .animate-delay-500 { animation-delay: 500ms; }
-  .animate-delay-700 { animation-delay: 700ms; }
-  .animate-delay-1000 { animation-delay: 1000ms; }
-}
-
-/* Focus ring for accessibility */
-*:focus-visible {
-  outline: 2px solid #c9a84c;
-  outline-offset: 2px;
-}
-
-/* Page transition overlay */
-@keyframes page-fade-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.page-enter {
-  animation: page-fade-in 0.5s ease-out forwards;
-}
-
-/* Reduced motion */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
   }
 }

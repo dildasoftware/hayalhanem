@@ -1,23 +1,17 @@
-import { Metadata } from 'next';
+import type { Metadata } from 'next';
 import DreamForm from '../../../components/forms/DreamForm';
-import GeometricPattern from '../../../components/islamic/GeometricPattern';
+import Stars from '../../../components/scene/Stars';
 
 export const metadata: Metadata = {
-  title: 'Yeni Hayal Yaz',
-  description: 'Geleceğe bir mektup, bir hayal mühürleyin.',
+  title: 'Hayal yaz',
+  description: 'Gelecekteki sana bir mektup yaz ve mühürle.',
 };
 
 export default function WriteDreamPage() {
   return (
-    <div className="container mx-auto px-4 relative min-h-[80vh] flex items-center justify-center">
-      <GeometricPattern
-        className="absolute inset-0 w-full h-full pointer-events-none"
-        opacity={0.03}
-      />
-
-      <div className="relative z-10 w-full">
-        <DreamForm />
-      </div>
+    <div className="relative overflow-hidden bg-gradient-to-b from-gece to-[#2F4FBE] px-3 pb-40 pt-28 md:px-8">
+      <Stars />
+      <DreamForm />
     </div>
   );
 }

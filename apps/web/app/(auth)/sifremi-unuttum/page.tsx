@@ -23,10 +23,8 @@ export default function ForgotPasswordPage() {
   return (
     <div className="space-y-6">
       <div className="text-center">
-        <h1 className="text-3xl font-playfair font-bold text-surface mb-2">
-          Şifreni mi unuttun?
-        </h1>
-        <p className="text-surface/70">E-postanı yaz, yenileme bağlantısı gönderelim.</p>
+        <h1 className="text-baslik text-murekkep mb-2">Şifreni mi unuttun?</h1>
+        <p className="text-murekkep/80">E-postanı yaz, yenileme bağlantısı gönderelim.</p>
       </div>
 
       {state === 'sent' ? (
@@ -47,14 +45,14 @@ export default function ForgotPasswordPage() {
             onChange={(e) => setEmail(e.target.value)}
             required
           />
-          <Button type="submit" variant="gold" fullWidth loading={state === 'loading'}>
+          <Button type="submit" variant="primary" fullWidth loading={state === 'loading'}>
             Bağlantı gönder
           </Button>
         </form>
       )}
 
       <p className="text-center text-sm">
-        <Link href="/giris" className="text-accent hover:underline">
+        <Link href="/giris" className="text-cini hover:underline">
           Girişe dön
         </Link>
       </p>

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '../../lib/supabase';
 import Input from '../ui/Input';
 import Button from '../ui/Button';
+import Notice from '../ui/Notice';
 
 export default function LoginForm() {
   const [email, setEmail] = useState('');
@@ -46,12 +47,8 @@ export default function LoginForm() {
   };
 
   return (
-    <form onSubmit={handleLogin} className="space-y-6 w-full max-w-sm">
-      {error && (
-        <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-sm">
-          {error}
-        </div>
-      )}
+    <form onSubmit={handleLogin} className="w-full space-y-5">
+      {error && <Notice tone="error">{error}</Notice>}
 
       <Input
         label="E-posta adresin"
@@ -73,8 +70,8 @@ export default function LoginForm() {
         disabled={loading}
       />
 
-      <Button type="submit" variant="gold" className="w-full" loading={loading}>
-        Giriş Yap
+      <Button type="submit" variant="primary" className="w-full" loading={loading}>
+        Giriş yap
       </Button>
     </form>
   );

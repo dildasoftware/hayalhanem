@@ -2,32 +2,44 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
-import { DREAM_CATEGORY_LABELS, DreamCategory, PLAN_LIMITS } from '@hayalhanem/shared';
-import Input from '../ui/Input';
-import Button from '../ui/Button';
-import SealAnimation from '../animations/SealAnimation';
-import { createDream, getCurrentUser } from '../../lib/api';
+import {
+  DREAM_CATEGORY_LABELS,
+  PLAN_LIMITS,
+  type DreamCategory,
+} from '@hayalhanem/shared';
 import { errorMessage } from '../../hooks/useLoad';
+import { createDream, getCurrentUser } from '../../lib/api';
+import { formatDate } from '../../lib/date';
+import { saveDraftTitle, takeDraftTitle } from '../../lib/draft';
+import { WAIT_PHASE } from '../../lib/moon';
+import Moon from '../scene/Moon';
+import WaxSeal from '../scene/WaxSeal';
+import Notice from '../ui/Notice';
+import SealRitual from './SealRitual';
 
-/**
- * Çok adımlı hayal oluşturma formu.
- */
+/** Süre uzadıkça ay dolar: hilalden dolunaya */
+const INTERVALS = [
+  { months: 1, label: '1 ay' },
+  { months: 3, label: '3 ay' },
+  { months: 6, label: '6 ay' },
+  { months: 12, label: '1 yıl' },
+];
+const MIN_LENGTH = 10;
+
+/** Gelecekteki kendine mektup. Tek sayfa: yaz, zamanını seç, mühürle. */
 export default function DreamForm() {
-  const router = useRouter();
-  const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [loading, setLoading] = useState(false);
-  const [sealed, setSealed] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [category, setCategory] = useState<DreamCategory>('diger');
   const [intervals, setIntervals] = useState<number[]>([1]);
   const [allowed, setAllowed] = useState<number[]>(PLAN_LIMITS.free.reminderIntervals);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sealed, setSealed] = useState<{ title: string; returnsAt: string } | null>(null);
 
   useEffect(() => {
+    const draft = takeDraftTitle();
+    if (draft) setTitle(draft);
     getCurrentUser()
       .then(({ data }) => {
         if (data) setAllowed(PLAN_LIMITS[data.plan].reminderIntervals);
@@ -36,253 +48,164 @@ export default function DreamForm() {
       .catch(() => undefined);
   }, []);
 
-  const intervalOptions = [
-    { value: 1, label: '1 Ay Sonra' },
-    { value: 3, label: '3 Ay Sonra' },
-    { value: 6, label: '6 Ay Sonra' },
-    { value: 12, label: '1 Yıl Sonra' },
-  ];
-
-  const toggleInterval = (value: number) => {
+  const toggle = (months: number) =>
     setIntervals((prev) =>
-      prev.includes(value) ? prev.filter((i) => i !== value) : [...prev, value],
+      prev.includes(months) ? prev.filter((m) => m !== months) : [...prev, months],
     );
-  };
 
-  const handleSeal = async () => {
-    if (!title || !content || intervals.length === 0) return;
+  const missing = !title.trim()
+    ? 'Mühürlemek için hayaline bir ad ver.'
+    : content.trim().length < MIN_LENGTH
+      ? 'Mühürlemek için birkaç kelime daha yaz.'
+      : intervals.length === 0
+        ? 'Mektubun ne zaman dönsün? En az bir zaman seç.'
+        : null;
 
-    setLoading(true);
+  const seal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (missing) return;
+    setSaving(true);
     setError(null);
-
     try {
-      await createDream({
-        title,
-        content,
+      const { data } = await createDream({
+        title: title.trim(),
+        content: content.trim(),
         category,
-        remind_intervals: intervals,
+        remind_intervals: [...intervals].sort((a, b) => a - b),
         is_private: true,
       });
-
-      setSealed(true);
-      setTimeout(() => {
-        router.push('/dashboard');
-        router.refresh();
-      }, 3500);
-    } catch (err: unknown) {
+      setSealed({
+        title: data!.title,
+        returnsAt: data!.next_remind_at ?? data!.created_at,
+      });
+    } catch (err) {
+      saveDraftTitle(title);
       setError(errorMessage(err));
-      setLoading(false);
+      setSaving(false);
     }
   };
 
-  if (sealed) {
-    return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-primary">
-        <SealAnimation isPlaying={true} />
-      </div>
-    );
-  }
+  if (sealed) return <SealRitual {...sealed} />;
 
   return (
-    <div className="max-w-2xl mx-auto w-full">
+    <form
+      onSubmit={seal}
+      className="relative mx-auto w-full max-w-3xl bg-kagit px-6 pb-24 pt-10 text-murekkep shadow-[0_24px_60px_rgb(13_21_70/0.45)] md:px-14 md:pt-14"
+    >
+      <h1 className="text-ara">Gelecekteki bana,</h1>
+      <p className="mt-1 text-murekkep/80">{formatDate(new Date().toISOString())}</p>
+
+      <label htmlFor="baslik" className="mt-8 block font-bold">
+        Hayalimin adı
+      </label>
+      <input
+        id="baslik"
+        value={title}
+        maxLength={200}
+        onChange={(e) => setTitle(e.target.value)}
+        placeholder="Annemi umreye götürmek"
+        className="w-full border-0 border-b-2 border-murekkep/30 bg-transparent pb-2 font-display text-4xl placeholder:text-murekkep/35 focus:border-lal focus:outline-none md:text-5xl"
+      />
+
+      <label htmlFor="mektup" className="mt-9 block font-bold">
+        Mektubum
+      </label>
+      <textarea
+        id="mektup"
+        value={content}
+        maxLength={5000}
+        rows={8}
+        onChange={(e) => setContent(e.target.value)}
+        placeholder="Bunu neden istiyorum? Olduğunda nasıl hissedeceğim? Okurken bilmeni istediğim şey…"
+        className="satirli block w-full resize-y border-0 bg-transparent text-xl placeholder:text-murekkep/50 focus:outline-none md:text-2xl"
+      />
+
+      <fieldset className="mt-9">
+        <legend className="mb-2 font-bold">Neyle ilgili?</legend>
+        <div className="flex flex-wrap gap-x-5 gap-y-2 text-xl">
+          {(Object.entries(DREAM_CATEGORY_LABELS) as [DreamCategory, string][]).map(
+            ([key, label]) => (
+              <label key={key} className="cursor-pointer">
+                <input
+                  type="radio"
+                  name="kategori"
+                  className="peer sr-only"
+                  checked={category === key}
+                  onChange={() => setCategory(key)}
+                />
+                <span className="border-b-4 border-transparent pb-0.5 peer-checked:border-lal peer-checked:font-bold peer-focus-visible:outline peer-focus-visible:outline-[3px] peer-focus-visible:outline-safran">
+                  {label}
+                </span>
+              </label>
+            ),
+          )}
+        </div>
+      </fieldset>
+
+      <fieldset className="mt-9">
+        <legend className="mb-3 font-bold">Ne zaman dönsün?</legend>
+        <div className="grid grid-cols-4 gap-2 md:max-w-md md:gap-5">
+          {INTERVALS.map((i) => {
+            const locked = !allowed.includes(i.months);
+            return (
+              <label
+                key={i.months}
+                className={`flex flex-col items-center gap-2 ${locked ? 'opacity-45' : 'cursor-pointer'}`}
+              >
+                <input
+                  type="checkbox"
+                  className="peer sr-only"
+                  disabled={locked}
+                  checked={intervals.includes(i.months)}
+                  onChange={() => toggle(i.months)}
+                />
+                <span className="rounded-full p-1 ring-4 ring-transparent transition-shadow peer-checked:ring-lal peer-focus-visible:outline peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-4 peer-focus-visible:outline-safran">
+                  <Moon
+                    phase={WAIT_PHASE[i.months]}
+                    className="h-14 w-14 md:h-16 md:w-16"
+                  />
+                </span>
+                <span className="text-xl peer-checked:font-bold">{i.label}</span>
+              </label>
+            );
+          })}
+        </div>
+        {allowed.length < INTERVALS.length && (
+          <p className="mt-3 text-murekkep/80">
+            Ücretsiz planda mektubun 1 ay sonra döner.{' '}
+            <Link href="/abonelik" className="bag">
+              Diğer zamanlar için planlara bak
+            </Link>
+          </p>
+        )}
+      </fieldset>
+
       {error && (
-        <motion.div
-          initial={{ opacity: 0, y: -10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="mb-6 p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 font-crimson text-base"
-        >
-          ⚠️ {error}
-        </motion.div>
+        <div className="mt-8">
+          <Notice tone="error">{error}</Notice>
+        </div>
       )}
+      <p
+        id="eksik"
+        className="mt-8 min-h-[1.75rem] text-center text-murekkep/80"
+        aria-live="polite"
+      >
+        {missing}
+      </p>
 
-      <AnimatePresence mode="wait">
-        {step === 1 && (
-          <motion.div
-            key="step1"
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
-            className="space-y-6"
-          >
-            <h2 className="text-3xl font-playfair text-accent mb-8">
-              Neyin Hayalini Kuruyorsun?
-            </h2>
-
-            <Input
-              label="Hayalinin Başlığı"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              maxLength={200}
-              placeholder="Örn: Kendi işimi kurmak, Kabe'ye gitmek..."
-              className="text-lg"
-            />
-
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-surface/70">Kategori</label>
-              <div className="flex flex-wrap gap-2">
-                {(Object.entries(DREAM_CATEGORY_LABELS) as [DreamCategory, string][]).map(
-                  ([key, label]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      aria-pressed={category === key}
-                      onClick={() => setCategory(key)}
-                      className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
-                        category === key
-                          ? 'bg-accent text-primary'
-                          : 'bg-white/5 text-surface/70 hover:bg-white/10'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ),
-                )}
-              </div>
-            </div>
-
-            <Button
-              variant="gold"
-              onClick={() => setStep(2)}
-              disabled={!title.trim()}
-              className="w-full mt-8"
-            >
-              Devam Et
-            </Button>
-          </motion.div>
-        )}
-
-        {step === 2 && (
-          <motion.div
-            key="step2"
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
-            className="space-y-6"
-          >
-            <h2 className="text-3xl font-playfair text-accent mb-8">
-              Gelecekteki Sana Ne Söylemek İstersin?
-            </h2>
-
-            <div className="space-y-2">
-              <textarea
-                aria-label="Gelecekteki sana mesajın"
-                maxLength={5000}
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                placeholder="Bu hayali neden istiyorsun? Gerçekleştiğinde nasıl hissedeceksin? Gelecekteki sana umut dolu sözler yaz..."
-                className="w-full h-64 p-4 rounded-xl bg-white/5 border border-white/10 text-surface placeholder:text-surface/30 focus:outline-none focus:border-accent/50 focus:ring-1 focus:ring-accent/50 resize-none font-crimson text-lg"
-              />
-              <p className="text-right text-xs text-surface/40">
-                {content.length} / 5000 · en az 10 karakter
-              </p>
-            </div>
-
-            <div className="flex gap-4">
-              <Button variant="ghost" onClick={() => setStep(1)} className="w-1/3">
-                Geri
-              </Button>
-              <Button
-                variant="gold"
-                onClick={() => setStep(3)}
-                disabled={!content || content.trim().length < 10}
-                className="w-2/3"
-              >
-                Son Adım
-              </Button>
-            </div>
-          </motion.div>
-        )}
-
-        {step === 3 && (
-          <motion.div
-            key="step3"
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
-            className="space-y-6"
-          >
-            <h2 className="text-3xl font-playfair text-accent mb-8">
-              Zaman Kapsülünü Ayarla
-            </h2>
-            <p className="text-surface/70 font-crimson text-lg mb-6">
-              Sistemin sana bu hayalini ne zaman hatırlatmasını istersin?
-            </p>
-
-            <div className="grid grid-cols-2 gap-4 mb-8">
-              {intervalOptions.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  aria-pressed={intervals.includes(opt.value)}
-                  disabled={!allowed.includes(opt.value)}
-                  onClick={() => toggleInterval(opt.value)}
-                  className={`p-4 rounded-xl border flex items-center justify-between transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
-                    intervals.includes(opt.value)
-                      ? 'bg-accent/10 border-accent text-accent'
-                      : 'bg-white/5 border-white/10 text-surface/70 hover:bg-white/10'
-                  }`}
-                >
-                  <span className="font-medium">{opt.label}</span>
-                  <div
-                    className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
-                      intervals.includes(opt.value)
-                        ? 'border-accent bg-accent'
-                        : 'border-surface/30'
-                    }`}
-                  >
-                    {intervals.includes(opt.value) && (
-                      <svg
-                        viewBox="0 0 14 14"
-                        fill="none"
-                        className="w-3 h-3 text-primary"
-                      >
-                        <path
-                          d="M3 7.5L5.5 10L11 4"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                    )}
-                  </div>
-                </button>
-              ))}
-            </div>
-            {allowed.length < intervalOptions.length && (
-              <p className="text-surface/70 -mt-4">
-                Ücretsiz planda 1 ay sonrası için hatırlatma kurabilirsin.{' '}
-                <Link
-                  href="/abonelik"
-                  className="text-accent underline underline-offset-4"
-                >
-                  Diğer aralıklar için planlar
-                </Link>
-              </p>
-            )}
-
-            <div className="flex gap-4">
-              <Button
-                variant="ghost"
-                onClick={() => setStep(2)}
-                className="w-1/3"
-                disabled={loading}
-              >
-                Geri
-              </Button>
-              <Button
-                variant="gold"
-                onClick={handleSeal}
-                disabled={intervals.length === 0 || loading}
-                loading={loading}
-                className="w-2/3"
-              >
-                Mühürle
-              </Button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
+      {/* Mühür kâğıdın alt kenarına basılır */}
+      <button
+        type="submit"
+        disabled={!!missing || saving}
+        aria-describedby="eksik"
+        aria-busy={saving}
+        className="group absolute bottom-0 left-1/2 h-32 w-32 -translate-x-1/2 translate-y-1/2 rounded-full disabled:grayscale-[0.7]"
+      >
+        <WaxSeal className="h-full w-full transition-transform duration-200 group-enabled:group-hover:scale-105 group-enabled:group-active:scale-90" />
+        <span className="absolute inset-x-0 top-full pt-1 text-xl font-bold text-white">
+          {saving ? 'Mühürleniyor…' : 'Mühürle'}
+        </span>
+      </button>
+    </form>
   );
 }

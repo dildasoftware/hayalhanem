@@ -3,23 +3,25 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { DREAM_CATEGORY_LABELS, type ReminderResponse } from '@hayalhanem/shared';
+import { type ReminderResponse } from '@hayalhanem/shared';
 import { errorMessage, useLoad } from '../../hooks/useLoad';
 import { deleteDream, fulfillDream, getDreamById } from '../../lib/api';
-import { CATEGORY_ICONS } from '../../lib/constants';
 import { formatDate } from '../../lib/date';
-import ConfettiCelebration from '../animations/ConfettiCelebration';
 import Button from '../ui/Button';
 import { Textarea } from '../ui/Input';
 import Modal from '../ui/Modal';
 import Notice from '../ui/Notice';
+import Envelope from './Envelope';
+import { WAIT_PHASE } from '../../lib/moon';
+import Moon from '../scene/Moon';
+import Stars from '../scene/Stars';
 
 type Answer = Exclude<ReminderResponse, 'no_response'>;
 
 const ANSWERS: { value: Answer; label: string; hint: string }[] = [
-  { value: 'yes', label: '✨ Gerçekleşti', hint: 'Elhamdülillah' },
-  { value: 'partial', label: '🌱 Yoldayım', hint: 'Adım adım ilerliyor' },
-  { value: 'no', label: '⏳ Henüz değil', hint: 'Sabırla bekliyorum' },
+  { value: 'yes', label: 'Gerçekleşti', hint: 'Elhamdülillah' },
+  { value: 'partial', label: 'Yoldayım', hint: 'Adım adım ilerliyor' },
+  { value: 'no', label: 'Henüz değil', hint: 'Sabırla bekliyorum' },
 ];
 const ANSWER_LABELS: Record<ReminderResponse, string> = {
   yes: 'Gerçekleşti',
@@ -47,7 +49,6 @@ export default function DreamDetail({
     error,
     reload,
   } = useLoad(async () => (await getDreamById(id)).data!, id);
-  const [opened, setOpened] = useState(false);
   const [answer, setAnswer] = useState<Answer | null>(
     FROM_EMAIL[suggested ?? ''] ?? null,
   );
@@ -57,29 +58,32 @@ export default function DreamDetail({
     tone: 'success' | 'error';
     text: string;
   } | null>(null);
-  const [celebrate, setCelebrate] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   if (error) {
     return (
-      <div className="container mx-auto px-4 max-w-3xl space-y-4">
+      <div className="gece sayfa space-y-4 bg-gece pb-24 pt-32">
         <Notice tone="error" onRetry={reload}>
           {error}
         </Notice>
-        <Link href="/dashboard" className="text-accent underline">
-          Hayallerime dön
+        <Link href="/dashboard" className="bag">
+          Göğüne dön
         </Link>
       </div>
     );
   }
-  if (!dream)
-    return <p className="text-center text-surface/70 py-24">Kapsülün açılıyor…</p>;
+  if (!dream) {
+    return (
+      <p className="min-h-[70svh] bg-gece pt-40 text-center text-xl text-white">
+        Mektubun getiriliyor…
+      </p>
+    );
+  }
 
   const active = dream.status === 'active';
   const firstReminder = dream.remind_at?.[0];
-  // İlk hatırlatma günü gelene kadar yazı mühürlü durur; sahibi isterse açabilir
-  const sealed =
-    active && !opened && !!firstReminder && new Date(firstReminder) > new Date();
+  // İlk hatırlatma günü gelene kadar mektup mühürlü durur; sahibi isterse açabilir
+  const sealed = active && !!firstReminder && new Date(firstReminder) > new Date();
 
   const submit = async () => {
     if (!answer) return;
@@ -87,12 +91,11 @@ export default function DreamDetail({
     setMessage(null);
     try {
       await fulfillDream(id, { response: answer, note: note.trim() || undefined });
-      setCelebrate(answer === 'yes');
       setMessage({
         tone: 'success',
         text:
           answer === 'yes'
-            ? 'Maşallah, hayalin gerçekleşti!'
+            ? 'Maşallah, hayalin gerçekleşti! Göğünde artık safran renginde yanıyor.'
             : 'Yanıtın yolculuğuna eklendi.',
       });
       setAnswer(null);
@@ -118,144 +121,120 @@ export default function DreamDetail({
   };
 
   return (
-    <article className="container mx-auto px-4 max-w-3xl space-y-10">
-      <ConfettiCelebration isActive={celebrate} />
-
-      <header>
-        <Link href="/dashboard" className="text-surface/70 hover:text-accent">
-          ← Hayallerim
-        </Link>
-        <h1 className="mt-4 text-4xl font-playfair font-bold break-words">
-          {dream.title}
-        </h1>
-        <p className="mt-3 text-surface/70">
-          {CATEGORY_ICONS[dream.category]} {DREAM_CATEGORY_LABELS[dream.category]} ·{' '}
-          {formatDate(dream.created_at)} günü mühürlendi
-          {dream.fulfilled_at && (
-            <span className="text-accent">
-              {' '}
-              · {formatDate(dream.fulfilled_at)} günü gerçekleşti
-            </span>
-          )}
-        </p>
-      </header>
-
-      {sealed ? (
-        <section className="rounded-2xl border border-accent/30 bg-accent/5 p-10 text-center">
-          <p className="text-5xl mb-4" aria-hidden="true">
-            📜
+    <article>
+      <div className="gece relative overflow-hidden bg-gradient-to-b from-gece to-[#2F4FBE] pb-20 pt-28 text-white">
+        <Stars className="opacity-70" />
+        <div className="relative mx-auto max-w-3xl px-5">
+          <Link href="/dashboard" className="bag text-xl">
+            Göğüne dön
+          </Link>
+          <h1 className="mt-6 break-words text-baslik">{dream.title}</h1>
+          <p className="mt-3 text-xl">
+            {formatDate(dream.created_at)} günü mühürlendi.
+            {dream.fulfilled_at && ` ${formatDate(dream.fulfilled_at)} günü gerçekleşti.`}
           </p>
-          <h2 className="text-2xl font-playfair mb-2">Bu hayal mühürlü</h2>
-          <p className="text-surface/70 mb-6">
-            {formatDate(firstReminder)} günü sana geri dönecek. Beklemek de duanın bir
-            parçası.
-          </p>
+          <Envelope
+            key={dream.id}
+            sealed={sealed}
+            returnsAt={firstReminder ?? null}
+            content={dream.content}
+          />
+        </div>
+      </div>
+
+      <div className="mx-auto max-w-3xl space-y-16 px-5 py-16">
+        {message && <Notice tone={message.tone}>{message.text}</Notice>}
+
+        {active && (
+          <section aria-labelledby="answer-heading">
+            <h2 id="answer-heading" className="text-ara">
+              Bu hayal şu an nerede?
+            </h2>
+            <div className="mt-5 grid gap-3 sm:grid-cols-3">
+              {ANSWERS.map((a) => (
+                <button
+                  key={a.value}
+                  aria-pressed={answer === a.value}
+                  onClick={() => setAnswer(a.value)}
+                  className="rounded-md border-2 border-murekkep/25 bg-kagit px-5 py-4 text-left transition-colors hover:border-murekkep aria-pressed:border-murekkep aria-pressed:bg-murekkep aria-pressed:text-white"
+                >
+                  <span className="block text-xl font-bold">{a.label}</span>
+                  {a.hint}
+                </button>
+              ))}
+            </div>
+            {answer && (
+              <div className="mt-6 space-y-5">
+                <Textarea
+                  label="Kendine bir not bırak (isteğe bağlı)"
+                  value={note}
+                  maxLength={2000}
+                  onChange={(e) => setNote(e.target.value)}
+                />
+                <Button onClick={submit} loading={saving}>
+                  Yanıtı kaydet
+                </Button>
+              </div>
+            )}
+          </section>
+        )}
+
+        {dream.reminders.length > 0 && (
+          <section aria-labelledby="journey-heading">
+            <h2 id="journey-heading" className="mb-5 text-ara">
+              Yolculuğu
+            </h2>
+            <ol className="space-y-7">
+              {dream.reminders.map((r) => (
+                <li key={r.id} className="grid grid-cols-[3.5rem_1fr] gap-4">
+                  <Moon
+                    phase={WAIT_PHASE[r.month_number] ?? 0.5}
+                    className={`h-12 w-12 ${r.responded_at || r.sent_at ? '' : 'opacity-50'}`}
+                  />
+                  <div>
+                    <p className="text-xl font-bold">{formatDate(r.scheduled_at)}</p>
+                    <p className="text-murekkep/80">
+                      {r.response && r.responded_at
+                        ? `${ANSWER_LABELS[r.response]} dedin, ${formatDate(r.responded_at)}`
+                        : r.sent_at
+                          ? 'Mektubun geldi, yanıtını bekliyor'
+                          : active
+                            ? `${r.month_number}. ay mektubu zamanını bekliyor`
+                            : 'Bu mektuba gerek kalmadı'}
+                    </p>
+                    {r.note && (
+                      <p className="mt-2 whitespace-pre-wrap text-xl italic">{r.note}</p>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+
+        {active && (
           <button
-            onClick={() => setOpened(true)}
-            className="text-accent underline underline-offset-4 hover:no-underline"
+            onClick={() => setConfirmDelete(true)}
+            className="text-lal underline decoration-lal/40 decoration-2 underline-offset-4 hover:decoration-lal"
           >
-            Yine de şimdi oku
+            Bu hayali bırak
           </button>
-        </section>
-      ) : (
-        <section className="rounded-2xl bg-surface text-primary p-8 md:p-10 shadow-2xl">
-          <h2 className="sr-only">Yazdıkların</h2>
-          <p className="whitespace-pre-wrap break-words text-xl leading-relaxed">
-            {dream.content}
-          </p>
-        </section>
-      )}
-
-      {message && <Notice tone={message.tone}>{message.text}</Notice>}
-
-      {active && (
-        <section aria-labelledby="answer-heading" className="space-y-5">
-          <h2 id="answer-heading" className="text-2xl font-playfair font-semibold">
-            Hayalin şu an ne durumda?
-          </h2>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {ANSWERS.map((a) => (
-              <button
-                key={a.value}
-                aria-pressed={answer === a.value}
-                onClick={() => setAnswer(a.value)}
-                className={`rounded-xl border p-4 text-left transition-colors ${
-                  answer === a.value
-                    ? 'border-accent bg-accent/15'
-                    : 'border-white/10 bg-white/5 hover:border-accent/40'
-                }`}
-              >
-                <span className="block text-lg">{a.label}</span>
-                <span className="text-surface/70">{a.hint}</span>
-              </button>
-            ))}
-          </div>
-          {answer && (
-            <>
-              <Textarea
-                label="Kendine bir not bırak (isteğe bağlı)"
-                value={note}
-                maxLength={2000}
-                onChange={(e) => setNote(e.target.value)}
-              />
-              <Button variant="gold" onClick={submit} loading={saving}>
-                Kaydet
-              </Button>
-            </>
-          )}
-        </section>
-      )}
-
-      {dream.reminders.length > 0 && (
-        <section aria-labelledby="journey-heading">
-          <h2 id="journey-heading" className="text-2xl font-playfair font-semibold mb-5">
-            Yolculuğun
-          </h2>
-          <ol className="border-l border-accent/30 pl-6 space-y-6">
-            {dream.reminders.map((r) => (
-              <li key={r.id}>
-                <p className="text-surface">
-                  <strong className="text-accent">{r.month_number}. ay</strong> ·{' '}
-                  {formatDate(r.scheduled_at)}
-                </p>
-                <p className="text-surface/70">
-                  {r.response && r.responded_at
-                    ? `${ANSWER_LABELS[r.response]} (${formatDate(r.responded_at)})`
-                    : r.sent_at
-                      ? 'Hatırlatıldı, yanıtını bekliyor'
-                      : active
-                        ? 'Zamanını bekliyor'
-                        : 'Gerek kalmadı'}
-                </p>
-                {r.note && <p className="mt-2 whitespace-pre-wrap italic">“{r.note}”</p>}
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
-
-      {active && (
-        <button
-          onClick={() => setConfirmDelete(true)}
-          className="text-surface/60 hover:text-red-300"
-        >
-          Bu hayali bırak
-        </button>
-      )}
+        )}
+      </div>
 
       <Modal
         isOpen={confirmDelete}
         onClose={() => setConfirmDelete(false)}
         title="Bu hayali bırak"
       >
-        <p className="text-surface/80 mb-6">
-          Hayalin listenden kalkar ve hatırlatma gelmez. Bunu geri alamazsın.
+        <p className="mb-6 text-xl">
+          Hayalin göğünden kalkar ve mektubu gelmez. Bunu geri alamazsın.
         </p>
-        <div className="flex gap-3 justify-end">
+        <div className="flex flex-wrap justify-end gap-3">
           <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
             Vazgeç
           </Button>
-          <Button variant="secondary" onClick={remove} loading={saving}>
+          <Button onClick={remove} loading={saving}>
             Hayali bırak
           </Button>
         </div>

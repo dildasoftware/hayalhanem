@@ -4,10 +4,12 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useLoad } from '../../hooks/useLoad';
 import { createJournalEntry, getIntentions } from '../../lib/api';
+import Button from '../ui/Button';
 import Notice from '../ui/Notice';
 import EntryForm from './EntryForm';
+import Tesbih from './Tesbih';
 
-/** Dashboard'da bugün sırası gelen niyetler; yerinde yazılabilir. */
+/** Panelde bugün sırası gelen niyetler; yerinde yazılabilir. */
 export default function TodayIntentions() {
   const { data, error, reload } = useLoad(async () => (await getIntentions()).data ?? []);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -25,55 +27,51 @@ export default function TodayIntentions() {
 
   return (
     <section aria-labelledby="today-heading">
-      <div className="flex items-baseline justify-between gap-4 mb-5">
-        <h2 id="today-heading" className="text-2xl font-playfair font-semibold">
-          Bugünün niyetleri
-        </h2>
-        <Link href="/gunluk" className="text-accent hover:underline underline-offset-4">
-          Günlüğüm
-        </Link>
-      </div>
+      <h2 id="today-heading" className="text-baslik">
+        Bugünkü niyetin
+      </h2>
 
       {due.length === 0 ? (
-        <p className="rounded-2xl border border-white/10 bg-white/5 p-6 text-surface/80">
+        <p className="mt-4 max-w-xl text-xl">
           {data.length === 0 ? (
             <>
-              Her gün, her Cuma ya da her kandilde kendine hatırlatmak istediğin bir niyet
+              Her sabah, her Cuma ya da her kandilde kendine hatırlatmak istediğin bir şey
               var mı?{' '}
-              <Link href="/gunluk" className="text-accent underline underline-offset-4">
+              <Link href="/gunluk" className="bag">
                 İlk niyetini ekle
               </Link>
             </>
           ) : (
-            'Bugün sırası gelen bir niyetin yok.'
+            <>
+              Bugün sırası gelen bir niyetin yok.{' '}
+              <Link href="/gunluk" className="bag">
+                Yine de günlüğüne yaz
+              </Link>
+            </>
           )}
         </p>
       ) : (
-        <ul className="space-y-3">
+        <ul className="mt-4">
           {due.map((i) => (
-            <li key={i.id} className="rounded-2xl border border-white/10 bg-white/5 p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-lg break-words">{i.title}</p>
-                  {i.streak > 1 && (
-                    <p className="text-surface/70">{i.streak} kez üst üste</p>
-                  )}
-                </div>
+            <li key={i.id} className="border-b-2 border-murekkep/15 py-5">
+              <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
+                <p className="min-w-0 flex-1 basis-64 break-words text-2xl">{i.title}</p>
+                <Tesbih streak={i.streak} />
                 {i.done_today ? (
-                  <span className="text-emerald-300">✓ Bugün yazdın</span>
+                  <p className="w-28 font-bold text-cini">Bugün yazdın</p>
                 ) : (
-                  openId !== i.id && (
-                    <button
-                      onClick={() => setOpenId(i.id)}
-                      className="rounded-full border border-accent/50 px-4 py-2 text-accent hover:bg-accent/10"
-                    >
-                      Yaz
-                    </button>
-                  )
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className={`w-28 ${openId === i.id ? 'invisible' : ''}`}
+                    onClick={() => setOpenId(i.id)}
+                  >
+                    Yaz
+                  </Button>
                 )}
               </div>
               {openId === i.id && !i.done_today && (
-                <div className="mt-4">
+                <div className="mt-5 max-w-2xl">
                   <EntryForm
                     label={i.note ?? 'Bugün bu niyetin için ne yazmak istersin?'}
                     onCancel={() => setOpenId(null)}

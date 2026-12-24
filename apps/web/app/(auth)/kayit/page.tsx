@@ -9,19 +9,17 @@ export const metadata: Metadata = {
 
 export default function RegisterPage() {
   return (
-    <div className="flex flex-col items-center">
-      <div className="mb-8 text-center">
-        <h1 className="text-3xl font-playfair font-bold text-surface mb-2">
-          Aramıza katıl
-        </h1>
-        <p className="text-surface/70 font-crimson">İlk hayalini gökyüzüne bırak.</p>
+    <div className="">
+      <div className="mb-8">
+        <h1 className="text-baslik text-murekkep mb-2">Aramıza katıl</h1>
+        <p className="text-murekkep/80">İlk hayalini gökyüzüne bırak.</p>
       </div>
 
       <RegisterForm />
 
-      <div className="mt-6 text-center text-surface/70 text-sm">
+      <div className="mt-6 text-xl">
         Zaten hesabın var mı?{' '}
-        <Link href="/giris" className="text-accent hover:underline font-medium">
+        <Link href="/giris" className="text-cini hover:underline">
           Giriş yap
         </Link>
       </div>

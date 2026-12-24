@@ -51,9 +51,12 @@ npm run test         # API (Jest) + veritabanı şeması (node:test, PGlite)
   - `reminderCron`: `0 9 * * *` (09:00)
   - `renewalCron`: `0 10 * * *` (10:00)
   - Graceful shutdown için tüm görevler `stop*Cron()` ile durdurulur.
-- **Tasarım Sistemi (`apps/web/tailwind.config.ts`):**
-  - Koyu tema (`dark`), `primary` (`#0d1b3e`), `accent` (`#c9a84c`), `surface` (`#faf8f3`)
-  - Fontlar: `Playfair Display` (`font-playfair`), `Crimson Pro` (`font-crimson`), `Amiri` (`font-amiri`)
+- **Tasarım: "Hayalhane"** (`apps/web/tailwind.config.ts`)
+  - Fikir: penceresi hep yanan bir ev; hayaller pencereden çıkıp gökte yıldız olur. Osmanlı minyatürünün düz boyaları, gölge ve cam efekti yok.
+  - Renkler: `gece`/`lapis` gök, `ay` sayfa zemini, `kagit` yazı yüzeyi, `murekkep` metin, `lal` yalnızca ana eylem ve mühür, `cini` bağlantı/tamamlanan, `safran` ışık ve gerçekleşen hayal
+  - Yazı: `font-display` Rakkas, `font-sans` Alegreya Sans, `font-arapca` Amiri (paketten yüklenir, Google Fonts'a istek yok)
+  - Sahne parçaları `components/scene/`: `Landscape`, `Moon`, `Stars`, `WaxSeal`. Ay her yerde gerçek hicri günün evresidir (`lib/moon.ts`).
+  - Hareket anlam taşır: hayal bırakma, mühürleme, mühür kırma, kaydırınca geçen aylar. Süs için kart/hover animasyonu ekleme; `prefers-reduced-motion` her yeni harekette desteklenir.
 
 ## Değişmez Kurallar
 

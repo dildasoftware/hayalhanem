@@ -1,108 +1,60 @@
 import Link from 'next/link';
+import Logo from './Logo';
 
-/**
- * Footer component with Islamic geometric top border
- */
+const GROUPS = [
+  {
+    title: 'Hayalhane',
+    links: [
+      { href: '/hayal-yaz', label: 'Hayal yaz' },
+      { href: '/ilham', label: 'İlham' },
+      { href: '/abonelik', label: 'Planlar' },
+      { href: '/nasil-calisir', label: 'Nasıl çalışır?' },
+    ],
+  },
+  {
+    title: 'Yardım',
+    links: [
+      { href: '/sss', label: 'Sık sorulan sorular' },
+      { href: '/iletisim', label: 'İletişim' },
+    ],
+  },
+  {
+    title: 'Yasal',
+    links: [
+      { href: '/gizlilik', label: 'Gizlilik politikası' },
+      { href: '/kvkk', label: 'KVKK aydınlatma metni' },
+      { href: '/sartlar', label: 'Kullanım şartları' },
+    ],
+  },
+];
+
 export default function Footer() {
-  const currentYear = new Date().getFullYear();
-
   return (
-    <footer className="relative bg-primary text-surface/70 pt-16 pb-8 border-t border-white/5 overflow-hidden">
-      {/* Decorative top border */}
-      <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-transparent via-accent/50 to-transparent"></div>
-
-      <div className="container mx-auto px-4 md:px-6">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-12 mb-12">
-          {/* Brand */}
-          <div className="md:col-span-1">
-            <Link href="/" className="flex items-center gap-2 mb-4 group">
-              <span className="text-2xl font-playfair font-bold text-surface tracking-wide group-hover:text-accent transition-colors">
-                HayalHanem
-              </span>
-            </Link>
-            <p className="text-sm leading-relaxed mb-6">
-              Hayallerini gökyüzüne bırak, zamanı geldiğinde sana umut dolu bir hatırlatma
-              olarak geri dönsün. İslami değerlerle harmanlanmış bir zaman kapsülü.
-            </p>
-          </div>
-
-          {/* Links */}
-          <div>
-            <h3 className="text-surface font-playfair font-semibold mb-4 text-lg">
-              Keşfet
-            </h3>
-            <ul className="space-y-3 text-sm">
-              <li>
-                <Link href="/" className="hover:text-accent transition-colors">
-                  Ana Sayfa
-                </Link>
-              </li>
-              <li>
-                <Link href="/hayal-yaz" className="hover:text-accent transition-colors">
-                  Hayal Yaz
-                </Link>
-              </li>
-              <li>
-                <Link href="/ilham" className="hover:text-accent transition-colors">
-                  İlham Köşesi
-                </Link>
-              </li>
-              <li>
-                <Link href="/abonelik" className="hover:text-accent transition-colors">
-                  Planlar
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          {/* Support */}
-          <div>
-            <h3 className="text-surface font-playfair font-semibold mb-4 text-lg">
-              Destek
-            </h3>
-            <ul className="space-y-3 text-sm">
-              <li>
-                <Link href="/sss" className="hover:text-accent transition-colors">
-                  Sık Sorulan Sorular
-                </Link>
-              </li>
-              <li>
-                <Link href="/iletisim" className="hover:text-accent transition-colors">
-                  İletişim
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          {/* Legal */}
-          <div>
-            <h3 className="text-surface font-playfair font-semibold mb-4 text-lg">
-              Yasal
-            </h3>
-            <ul className="space-y-3 text-sm">
-              <li>
-                <Link href="/gizlilik" className="hover:text-accent transition-colors">
-                  Gizlilik politikası
-                </Link>
-              </li>
-              <li>
-                <Link href="/kvkk" className="hover:text-accent transition-colors">
-                  KVKK aydınlatma metni
-                </Link>
-              </li>
-              <li>
-                <Link href="/sartlar" className="hover:text-accent transition-colors">
-                  Kullanım şartları
-                </Link>
-              </li>
-            </ul>
-          </div>
+    <footer className="gece bg-gece py-16 text-white">
+      <div className="sayfa grid gap-12 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
+        <div>
+          <Logo />
+          <p className="mt-4 max-w-xs text-white/80">
+            Işığı yanan bir ev, içinde yarına yazılmış mektuplar.
+          </p>
         </div>
-
-        <div className="flex flex-col md:flex-row justify-between items-center pt-8 border-t border-white/5 text-xs text-surface/50">
-          <p>&copy; {currentYear} HayalHanem. Tüm hakları saklıdır.</p>
-          <p className="mt-2 md:mt-0 flex items-center gap-1">Sevgi ve duayla</p>
-        </div>
+        {GROUPS.map((g) => (
+          <nav key={g.title} aria-label={g.title}>
+            <h2 className="mb-3 text-2xl">{g.title}</h2>
+            <ul className="space-y-1.5">
+              {g.links.map((l) => (
+                <li key={l.href}>
+                  <Link
+                    href={l.href}
+                    className="text-white/85 hover:text-white hover:underline"
+                  >
+                    {l.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))}
       </div>
     </footer>
   );

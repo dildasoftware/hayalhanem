@@ -83,8 +83,8 @@ export default function Settings() {
   };
 
   return (
-    <div className="container mx-auto px-4 max-w-2xl space-y-12">
-      <h1 className="text-4xl font-playfair font-bold">Ayarlar</h1>
+    <div className="mx-auto max-w-2xl space-y-14 px-5 pb-24 pt-32">
+      <h1 className="text-baslik">Ayarlar</h1>
       {error && (
         <Notice tone="error" onRetry={reload}>
           {error}
@@ -107,25 +107,25 @@ export default function Settings() {
             <label className="flex items-start gap-3">
               <input
                 type="checkbox"
-                className="mt-1 h-5 w-5 accent-accent"
+                className="mt-1 h-5 w-5 accent-[#C21F3A]"
                 checked={emails}
                 onChange={(e) => setEmails(e.target.checked)}
               />
               <span>
                 Hatırlatma ve niyet e-postaları gelsin
-                <span className="block text-surface/70">
+                <span className="block text-murekkep/80">
                   Kapatırsan hayallerin yalnızca burada seni bekler.
                 </span>
               </span>
             </label>
-            <Button type="submit" variant="gold" loading={busy === 'save'}>
+            <Button type="submit" variant="primary" loading={busy === 'save'}>
               Kaydet
             </Button>
           </form>
 
-          <section className="space-y-4 border-t border-white/10 pt-8">
-            <h2 className="text-2xl font-playfair font-semibold">Verilerin sana ait</h2>
-            <p className="text-surface/80">
+          <section className="space-y-4 border-t border-murekkep/20 pt-8">
+            <h2 className="text-ara">Verilerin sana ait</h2>
+            <p className="text-murekkep/80">
               Hayallerini, niyetlerini ve günlüğünü tek dosya olarak indirebilirsin.
             </p>
             <Button variant="secondary" onClick={download} loading={busy === 'export'}>
@@ -133,15 +133,15 @@ export default function Settings() {
             </Button>
           </section>
 
-          <section className="space-y-4 border-t border-white/10 pt-8">
-            <h2 className="text-2xl font-playfair font-semibold">Hesabı sil</h2>
-            <p className="text-surface/80">
+          <section className="space-y-4 border-t border-murekkep/20 pt-8">
+            <h2 className="text-ara">Hesabı sil</h2>
+            <p className="text-murekkep/80">
               Hesabın ve yazdığın her şey kalıcı olarak silinir. Önce verilerini indirmeni
               öneririz.
             </p>
             <button
               onClick={() => setDeleting(true)}
-              className="rounded-xl border border-red-400/40 px-6 py-3 text-red-300 hover:bg-red-500/10"
+              className="rounded-md border-2 border-lal px-6 py-3 text-xl font-bold text-lal hover:bg-lal/10"
             >
               Hesabımı sil
             </button>
@@ -155,7 +155,7 @@ export default function Settings() {
         title="Hesabı kalıcı olarak sil"
       >
         <form onSubmit={remove} className="space-y-5">
-          <p className="text-surface/80">
+          <p className="text-murekkep/80">
             Bu işlem geri alınamaz. Onaylamak için şifreni gir.
           </p>
           {deleteError && <Notice tone="error">{deleteError}</Notice>}

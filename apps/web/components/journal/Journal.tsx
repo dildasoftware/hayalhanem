@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toHijri, type JournalEntry } from '@hayalhanem/shared';
 import { errorMessage, useLoad } from '../../hooks/useLoad';
 import {
@@ -10,8 +10,9 @@ import {
   getJournal,
   updateJournalEntry,
 } from '../../lib/api';
-import { formatDate } from '../../lib/date';
-import TodayCard from '../dashboard/TodayCard';
+import { formatDate, todayIstanbul } from '../../lib/date';
+import { phaseOf } from '../../lib/moon';
+import Moon from '../scene/Moon';
 import Button from '../ui/Button';
 import Modal from '../ui/Modal';
 import Notice from '../ui/Notice';
@@ -21,6 +22,8 @@ import IntentionManager from './IntentionManager';
 const PAGE_SIZE = 10;
 
 export default function Journal() {
+  const [today, setToday] = useState<string | null>(null);
+  useEffect(() => setToday(todayIstanbul()), []);
   const [page, setPage] = useState(1);
   const intentions = useLoad(async () => (await getIntentions()).data ?? []);
   const entries = useLoad(() => getJournal(page, PAGE_SIZE), String(page));
@@ -50,24 +53,24 @@ export default function Journal() {
   const waiting = intentions.data?.filter((i) => i.due_today && !i.done_today) ?? [];
 
   return (
-    <div className="container mx-auto px-4">
-      <header className="mb-10">
-        <h1 className="text-4xl font-playfair font-bold mb-2">Manevi günlüğüm</h1>
-        <p className="text-surface/70 text-lg">
-          Bugünü yaz, yarın dönüp bakacağın bir iz bırak.
-        </p>
+    <div className="sayfa pb-24 pt-32">
+      <header className="mb-14 flex min-h-[7rem] items-center gap-6">
+        {today && (
+          <>
+            <Moon phase={phaseOf(today)} className="h-20 w-20 shrink-0 md:h-28 md:w-28" />
+            <div>
+              <h1 className="text-baslik">{toHijri(today).label}</h1>
+              <p className="mt-1 text-xl">{formatDate(today)}, günlüğün</p>
+            </div>
+          </>
+        )}
       </header>
 
-      <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="space-y-10 min-w-0">
+      <div className="grid gap-16 lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-20">
+        <div className="min-w-0 space-y-14">
           {waiting.map((i) => (
-            <section
-              key={i.id}
-              className="rounded-2xl border border-accent/30 bg-accent/5 p-6"
-            >
-              <h2 className="text-xl font-playfair font-semibold mb-4 break-words">
-                {i.title}
-              </h2>
+            <section key={i.id} className="bg-kagit p-6 md:p-9">
+              <h2 className="mb-4 break-words text-ara">{i.title}</h2>
               <EntryForm
                 label={i.note ?? 'Bugün bu niyetin için ne yazmak istersin?'}
                 onSave={(content) => add(content, i.id)}
@@ -76,14 +79,14 @@ export default function Journal() {
           ))}
 
           <section aria-labelledby="free-heading">
-            <h2 id="free-heading" className="text-2xl font-playfair font-semibold mb-4">
+            <h2 id="free-heading" className="mb-4 text-ara">
               Bugün içinden geçenler
             </h2>
             <EntryForm label="Serbestçe yaz" onSave={(content) => add(content)} />
           </section>
 
           <section aria-labelledby="past-heading">
-            <h2 id="past-heading" className="text-2xl font-playfair font-semibold mb-5">
+            <h2 id="past-heading" className="mb-4 text-ara">
               Sayfalarım
             </h2>
             {actionError && <Notice tone="error">{actionError}</Notice>}
@@ -92,56 +95,64 @@ export default function Journal() {
                 {entries.error}
               </Notice>
             ) : !entries.data ? (
-              <p className="text-surface/70">Sayfaların getiriliyor…</p>
+              <p className="text-murekkep/80">Sayfaların getiriliyor…</p>
             ) : entries.data.total === 0 ? (
-              <p className="text-surface/70">
+              <p className="text-murekkep/80">
                 Henüz yazı yok. İlk sayfan yukarıda seni bekliyor.
               </p>
             ) : (
-              <ol className="space-y-8">
+              <ol className="space-y-12">
                 {entries.data.data?.map((entry) => (
-                  <li key={entry.id} className="border-l-2 border-accent/40 pl-5">
-                    <p className="text-surface/70">
-                      {formatDate(entry.entry_date)} · {toHijri(entry.entry_date).label}
-                    </p>
-                    {entry.intention && (
-                      <p className="text-accent break-words">{entry.intention.title}</p>
-                    )}
-                    {editingId === entry.id ? (
-                      <div className="mt-3">
-                        <EntryForm
-                          label="Yazını düzenle"
-                          initial={entry.content}
-                          submitLabel="Kaydet"
-                          onCancel={() => setEditingId(null)}
-                          onSave={async (content) => {
-                            await updateJournalEntry(entry.id, content);
-                            setEditingId(null);
-                            await entries.reload();
-                          }}
-                        />
-                      </div>
-                    ) : (
-                      <>
-                        <p className="mt-2 whitespace-pre-wrap break-words text-lg leading-relaxed">
-                          {entry.content}
+                  <li
+                    key={entry.id}
+                    className="grid gap-x-6 gap-y-3 sm:grid-cols-[3rem_1fr]"
+                  >
+                    <Moon phase={phaseOf(entry.entry_date)} className="h-12 w-12" />
+                    <div className="min-w-0">
+                      <p className="text-murekkep/80">
+                        {formatDate(entry.entry_date)}, {toHijri(entry.entry_date).label}
+                      </p>
+                      {entry.intention && (
+                        <p className="break-words text-xl font-bold">
+                          {entry.intention.title}
                         </p>
-                        <div className="mt-2 flex gap-5 text-surface/60">
-                          <button
-                            className="hover:text-accent"
-                            onClick={() => setEditingId(entry.id)}
-                          >
-                            Düzenle
-                          </button>
-                          <button
-                            className="hover:text-red-300"
-                            onClick={() => setToDelete(entry)}
-                          >
-                            Sil
-                          </button>
+                      )}
+                      {editingId === entry.id ? (
+                        <div className="mt-3">
+                          <EntryForm
+                            label="Yazını düzenle"
+                            initial={entry.content}
+                            submitLabel="Kaydet"
+                            onCancel={() => setEditingId(null)}
+                            onSave={async (content) => {
+                              await updateJournalEntry(entry.id, content);
+                              setEditingId(null);
+                              await entries.reload();
+                            }}
+                          />
                         </div>
-                      </>
-                    )}
+                      ) : (
+                        <>
+                          <p className="mt-2 whitespace-pre-wrap break-words text-xl leading-relaxed">
+                            {entry.content}
+                          </p>
+                          <div className="mt-2 flex gap-5 text-murekkep/80">
+                            <button
+                              className="hover:text-lal"
+                              onClick={() => setEditingId(entry.id)}
+                            >
+                              Düzenle
+                            </button>
+                            <button
+                              className="hover:text-lal"
+                              onClick={() => setToDelete(entry)}
+                            >
+                              Sil
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
                   </li>
                 ))}
               </ol>
@@ -156,7 +167,7 @@ export default function Journal() {
                 >
                   Daha yeni
                 </Button>
-                <span className="text-surface/70">
+                <span className="text-murekkep/80">
                   {page} / {entries.data.totalPages}
                 </span>
                 <Button
@@ -172,8 +183,7 @@ export default function Journal() {
           </section>
         </div>
 
-        <aside className="space-y-10 min-w-0">
-          <TodayCard />
+        <aside className="min-w-0 space-y-14">
           {intentions.error ? (
             <Notice tone="error" onRetry={intentions.reload}>
               {intentions.error}
@@ -190,7 +200,7 @@ export default function Journal() {
       </div>
 
       <Modal isOpen={!!toDelete} onClose={() => setToDelete(null)} title="Yazıyı sil">
-        <p className="mb-6 text-surface/80">Bu günlük yazısı kalıcı olarak silinecek.</p>
+        <p className="mb-6 text-murekkep/80">Bu günlük yazısı kalıcı olarak silinecek.</p>
         <div className="flex justify-end gap-3">
           <Button variant="ghost" onClick={() => setToDelete(null)}>
             Vazgeç

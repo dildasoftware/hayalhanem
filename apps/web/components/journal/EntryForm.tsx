@@ -50,7 +50,7 @@ export default function EntryForm({
       <div className="flex gap-3">
         <Button
           type="submit"
-          variant="gold"
+          variant="primary"
           size="sm"
           loading={saving}
           disabled={!content.trim()}

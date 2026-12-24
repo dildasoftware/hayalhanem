@@ -93,10 +93,10 @@ export default function Plans({ paymentResult }: { paymentResult?: string }) {
   };
 
   return (
-    <div className="container mx-auto max-w-6xl px-4 space-y-10">
+    <div className="sayfa space-y-12 pb-24 pt-32">
       <header className="max-w-2xl">
-        <h1 className="mb-3 text-4xl font-bold">Planlar</h1>
-        <p className="text-xl text-surface/75">
+        <h1 className="mb-3 text-baslik">Planlar</h1>
+        <p className="text-xl text-murekkep/80">
           Ücretsiz başla. {!PAYMENTS_ENABLED && 'Ücretli planlar henüz satışta değil.'}
         </p>
       </header>
@@ -104,28 +104,24 @@ export default function Plans({ paymentResult }: { paymentResult?: string }) {
       {result && <Notice tone={result.tone}>{result.text}</Notice>}
       {error && <Notice tone="error">{error}</Notice>}
 
-      <div
-        role="group"
-        aria-label="Ödeme dönemi"
-        className="inline-flex rounded-full bg-white/5 p-1"
-      >
+      <div role="group" aria-label="Ödeme dönemi" className="flex gap-6 text-xl">
         {(['monthly', 'yearly'] as const).map((c) => (
           <button
             key={c}
             aria-pressed={cycle === c}
             onClick={() => setCycle(c)}
-            className={`rounded-full px-5 py-2 ${cycle === c ? 'bg-accent font-semibold text-primary' : 'text-surface/80'}`}
+            className="border-b-4 border-transparent pb-1 aria-pressed:border-lal aria-pressed:font-bold"
           >
             {c === 'monthly' ? 'Aylık' : 'Yıllık'}
           </button>
         ))}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <section className="flex flex-col rounded-3xl border border-white/10 bg-white/5 p-8">
-          <h2 className="text-2xl font-semibold">Tohum</h2>
-          <p className="my-4 text-4xl font-playfair font-bold">Ücretsiz</p>
-          <ul className="mb-8 space-y-3 text-lg text-surface/85">
+      <div className="grid gap-12 lg:grid-cols-[1.25fr_1fr_1fr] lg:gap-14">
+        <section className="flex flex-col bg-kagit p-8 md:p-10">
+          <h2 className="text-ara">Tohum</h2>
+          <p className="my-4 font-display text-baslik">Ücretsiz</p>
+          <ul className="mb-8 space-y-3 text-lg text-murekkep/85">
             <li>{PLAN_LIMITS.free.maxDreams} mühürlü hayal</li>
             <li>{PLAN_LIMITS.free.maxIntentions} tekrarlayan niyet</li>
             <li>1 ay sonrası için hatırlatma</li>
@@ -134,7 +130,7 @@ export default function Plans({ paymentResult }: { paymentResult?: string }) {
           </ul>
           <Link
             href={user ? '/hayal-yaz' : '/kayit'}
-            className="mt-auto rounded-xl bg-accent px-6 py-3 text-center font-semibold text-primary hover:bg-accent-400"
+            className="mt-auto rounded-md bg-lal px-6 py-3 text-center text-xl font-bold text-white hover:bg-lal-koyu"
           >
             {user ? 'Hayal yaz' : 'Ücretsiz başla'}
           </Link>
@@ -143,27 +139,24 @@ export default function Plans({ paymentResult }: { paymentResult?: string }) {
         {(['flower', 'oak'] as const).map((plan) => {
           const { nameTr, monthly, yearly } = PLAN_PRICING[plan];
           return (
-            <section
-              key={plan}
-              className="flex flex-col rounded-3xl border border-white/10 bg-white/5 p-8"
-            >
-              <h2 className="text-2xl font-semibold">{nameTr}</h2>
-              <p className="my-4 text-4xl font-playfair font-bold text-accent">
+            <section key={plan} className="flex flex-col py-8 md:py-10">
+              <h2 className="text-ara">{nameTr}</h2>
+              <p className="my-4 font-display text-baslik">
                 {price(cycle === 'yearly' ? yearly : monthly)}
-                <span className="font-crimson text-lg font-normal text-surface/70">
+                <span className="font-sans text-xl text-murekkep/80">
                   {cycle === 'yearly' ? ' / yıl' : ' / ay'}
                 </span>
               </p>
-              <ul className="mb-8 space-y-3 text-lg text-surface/85">
+              <ul className="mb-8 space-y-3 text-lg text-murekkep/85">
                 {FEATURES[plan].map((f) => (
-                  <li key={f.text} className={f.ready ? '' : 'text-surface/60'}>
+                  <li key={f.text} className={f.ready ? '' : 'text-murekkep/80'}>
                     {f.text}
                     {!f.ready && ' (yakında)'}
                   </li>
                 ))}
               </ul>
               {!PAYMENTS_ENABLED ? (
-                <p className="mt-auto py-3 text-surface/60">Yakında</p>
+                <p className="mt-auto py-3 text-murekkep/80">Yakında</p>
               ) : user ? (
                 <Button
                   variant="secondary"
@@ -177,7 +170,7 @@ export default function Plans({ paymentResult }: { paymentResult?: string }) {
               ) : (
                 <Link
                   href="/giris?devam=/abonelik"
-                  className="mt-auto py-3 text-accent underline"
+                  className="mt-auto py-3 text-cini underline"
                 >
                   Seçmek için giriş yap
                 </Link>
@@ -187,7 +180,7 @@ export default function Plans({ paymentResult }: { paymentResult?: string }) {
         })}
       </div>
       {PAYMENTS_ENABLED && (
-        <p className="text-surface/70">
+        <p className="text-murekkep/80">
           Ödeme tek çekimdir, kendiliğinden yenilenmez. Dönem bitmeden e-postayla haber
           veririz.
         </p>

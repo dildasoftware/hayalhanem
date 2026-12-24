@@ -1,13 +1,21 @@
 import Link from 'next/link';
+import Landscape from '../components/scene/Landscape';
+import Stars from '../components/scene/Stars';
 
 export default function NotFound() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-4 px-4 text-center">
-      <h1 className="text-4xl font-bold">Bu sayfa gökyüzünde kaybolmuş</h1>
-      <p className="text-lg text-surface/70">Aradığın adres yok ya da taşınmış.</p>
-      <Link href="/" className="text-accent underline underline-offset-4">
-        Ana sayfaya dön
-      </Link>
+    <main className="gece relative min-h-screen overflow-hidden bg-gradient-to-b from-gece to-[#2F4FBE] text-white">
+      <Stars />
+      <Landscape className="h-[50svh]" />
+      <div className="sayfa relative pt-[18svh]">
+        <h1 className="text-baslik">Bu yol bir yere çıkmıyor</h1>
+        <p className="mb-6 mt-3 text-xl">
+          Aradığın sayfa yok ya da taşınmış. Evin ışığı hâlâ yanıyor.
+        </p>
+        <Link href="/" className="bag text-xl">
+          Eve dön
+        </Link>
+      </div>
     </main>
   );
 }

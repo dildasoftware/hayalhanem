@@ -36,9 +36,7 @@ export default function ResetPasswordPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-playfair font-bold text-surface text-center">
-        Yeni şifre belirle
-      </h1>
+      <h1 className="text-baslik text-murekkep text-center">Yeni şifre belirle</h1>
 
       {!loading && !session ? (
         <Notice tone="error">
@@ -60,7 +58,7 @@ export default function ResetPasswordPage() {
             onChange={(e) => setPassword(e.target.value)}
             required
           />
-          <Button type="submit" variant="gold" fullWidth loading={saving || loading}>
+          <Button type="submit" variant="primary" fullWidth loading={saving || loading}>
             Şifremi güncelle
           </Button>
         </form>

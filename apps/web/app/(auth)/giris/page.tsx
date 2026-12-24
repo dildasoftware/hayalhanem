@@ -9,24 +9,24 @@ export const metadata: Metadata = {
 
 export default function LoginPage() {
   return (
-    <div className="flex flex-col items-center">
-      <div className="mb-8 text-center">
-        <h1 className="text-3xl font-playfair font-bold text-surface mb-2">Hoş geldin</h1>
-        <p className="text-surface/70 font-crimson">Hayallerin seni bekliyordu.</p>
+    <div className="">
+      <div className="mb-8">
+        <h1 className="text-baslik text-murekkep mb-2">Hoş geldin</h1>
+        <p className="text-murekkep/80">Hayallerin seni bekliyordu.</p>
       </div>
 
       <LoginForm />
 
       <Link
         href="/sifremi-unuttum"
-        className="mt-4 text-sm text-surface/70 hover:text-accent"
+        className="mt-5 inline-block text-murekkep/80 hover:text-lal"
       >
         Şifremi unuttum
       </Link>
 
-      <div className="mt-6 text-center text-surface/70 text-sm">
+      <div className="mt-6 text-xl">
         Hesabın yok mu?{' '}
-        <Link href="/kayit" className="text-accent hover:underline font-medium">
+        <Link href="/kayit" className="text-cini hover:underline">
           Hemen kayıt ol
         </Link>
       </div>

@@ -1,11 +1,16 @@
 import type { Metadata, Viewport } from 'next';
+import '@fontsource/rakkas/400.css';
+import '@fontsource/alegreya-sans/400.css';
+import '@fontsource/alegreya-sans/400-italic.css';
+import '@fontsource/alegreya-sans/700.css';
+import '@fontsource/amiri/arabic-400.css';
 import './globals.css';
 
 /** SEO and social sharing metadata for HayalHanem */
 export const metadata: Metadata = {
   title: {
-    default: 'HayalHanem — Hayallerini Gökyüzüne Bırak',
-    template: '%s | HayalHanem',
+    default: 'HayalHanem: hayalini göğe bırak',
+    template: '%s, HayalHanem',
   },
   description:
     'İslami içerikli hayal zaman kapsülü. Hayallerini yaz, mühürle, zamanı gelince hatırla. Ayetler ve hadislerle ilham al.',
@@ -28,7 +33,7 @@ export const metadata: Metadata = {
     locale: 'tr_TR',
     url: '/',
     siteName: 'HayalHanem',
-    title: 'HayalHanem — Hayallerini Gökyüzüne Bırak',
+    title: 'HayalHanem: hayalini göğe bırak',
     description:
       'İslami içerikli hayal zaman kapsülü. Hayallerini yaz, mühürle, zamanı gelince hatırla.',
     images: [
@@ -36,13 +41,13 @@ export const metadata: Metadata = {
         url: '/og-image.png',
         width: 1200,
         height: 630,
-        alt: 'HayalHanem — İslami Hayal Zaman Kapsülü',
+        alt: 'HayalHanem',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'HayalHanem — Hayallerini Gökyüzüne Bırak',
+    title: 'HayalHanem: hayalini göğe bırak',
     description:
       'İslami içerikli hayal zaman kapsülü. Hayallerini yaz, mühürle, zamanı gelince hatırla.',
     images: ['/og-image.png'],
@@ -67,7 +72,7 @@ export const metadata: Metadata = {
 
 /** Viewport settings for PWA and mobile */
 export const viewport: Viewport = {
-  themeColor: '#0d1b3e',
+  themeColor: '#0D1546',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
@@ -75,7 +80,7 @@ export const viewport: Viewport = {
 
 /**
  * Root layout for the HayalHanem application.
- * Sets up HTML lang, dark theme, fonts, and global providers.
+ * Yazı tipleri paketten gelir; ziyaretçinin IP'si Google Fonts'a gitmez.
  */
 export default function RootLayout({
   children,
@@ -83,13 +88,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="tr" className="dark" suppressHydrationWarning>
-      <body
-        className="min-h-screen bg-primary text-surface font-crimson antialiased scrollbar-thin"
-        suppressHydrationWarning
-      >
-        {children}
-      </body>
+    <html lang="tr">
+      <body>{children}</body>
     </html>
   );
 }

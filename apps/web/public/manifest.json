@@ -1,11 +1,11 @@
 {
   "name": "HayalHanem",
   "short_name": "HayalHanem",
-  "description": "İslami içerikli hayal zaman kapsülü",
+  "description": "Hayallerin için zaman kapsülü ve manevi günlük",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0d1b3e",
-  "theme_color": "#c9a84c",
+  "background_color": "#0D1546",
+  "theme_color": "#0D1546",
   "icons": [
     {
       "src": "/icons/icon-192x192.png",
