@@ -3,6 +3,7 @@ import Link from 'next/link';
 import NightJourney from '../components/landing/NightJourney';
 import Tonight from '../components/landing/Tonight';
 import Footer from '../components/layout/Footer';
+import CiniBand from '../components/scene/CiniBand';
 import Header from '../components/layout/Header';
 
 export const metadata: Metadata = {
@@ -19,8 +20,9 @@ export default function LandingPage() {
         <NightJourney />
         <Tonight />
 
-        <section className="bg-cini py-24 text-white md:py-32">
-          <figure className="sayfa">
+        <section className="bg-cini text-white">
+          <CiniBand />
+          <figure className="sayfa py-24 md:py-32">
             <blockquote>
               <p
                 lang="ar"
@@ -37,6 +39,7 @@ export default function LandingPage() {
               Bakara Suresi, 186
             </figcaption>
           </figure>
+          <CiniBand />
         </section>
 
         <section className="bg-kagit py-24 md:py-32">

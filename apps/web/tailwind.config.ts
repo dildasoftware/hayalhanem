@@ -40,9 +40,24 @@ const config: Config = {
       },
       keyframes: {
         kirpis: { '0%,100%': { opacity: '1' }, '50%': { opacity: '.35' } },
-        pencere: { '0%,100%': { opacity: '1' }, '45%': { opacity: '.86' }, '55%': { opacity: '.95' } },
+        duman: {
+          '0%': { transform: 'translate(0, 0) scale(.5)', opacity: '0' },
+          '20%': { opacity: '.45' },
+          '100%': { transform: 'translate(26px, -90px) scale(2.6)', opacity: '0' },
+        },
+        bulut: {
+          from: { transform: 'translateX(-5vw)' },
+          to: { transform: 'translateX(9vw)' },
+        },
+        pencere: {
+          '0%,100%': { opacity: '1' },
+          '45%': { opacity: '.86' },
+          '55%': { opacity: '.95' },
+        },
       },
       animation: {
+        duman: 'duman 6s ease-out infinite',
+        bulut: 'bulut 70s ease-in-out infinite alternate',
         kirpis: 'kirpis 5s ease-in-out infinite',
         pencere: 'pencere 4s ease-in-out infinite',
       },

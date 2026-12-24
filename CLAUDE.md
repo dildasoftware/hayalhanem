@@ -56,6 +56,8 @@ npm run test         # API (Jest) + veritabanı şeması (node:test, PGlite)
   - Renkler: `gece`/`lapis` gök, `ay` sayfa zemini, `kagit` yazı yüzeyi, `murekkep` metin, `lal` yalnızca ana eylem ve mühür, `cini` bağlantı/tamamlanan, `safran` ışık ve gerçekleşen hayal
   - Yazı: `font-display` Rakkas, `font-sans` Alegreya Sans, `font-arapca` Amiri (paketten yüklenir, Google Fonts'a istek yok)
   - Sahne parçaları `components/scene/`: `Landscape`, `Moon`, `Stars`, `WaxSeal`. Ay her yerde gerçek hicri günün evresidir (`lib/moon.ts`).
+  - Mevsim (`lib/seasons.ts`, `SeasonDetails`, `Weather`) ziyaretçinin ayından, panel göğü İstanbul saatinden gelir. Yazılar sol yarıda durduğu için bulut ve hava efektleri sağda yoğunlaşır.
+  - E-postalar: ortak `layout.html` + içerik dosyası; ilk satır `<!-- Önizleme: ... -->`. Başlık görseli `public/mail/gece.png`. Ayet satış metninde kullanılmaz, olmayan özellik vaat edilmez.
   - Hareket anlam taşır: hayal bırakma, mühürleme, mühür kırma, kaydırınca geçen aylar. Süs için kart/hover animasyonu ekleme; `prefers-reduced-motion` her yeni harekette desteklenir.
 
 ## Değişmez Kurallar

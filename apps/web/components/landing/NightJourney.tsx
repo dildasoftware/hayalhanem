@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   motion,
   useMotionTemplate,
+  useMotionValueEvent,
   useReducedMotion,
   useScroll,
   useTransform,
@@ -11,8 +12,11 @@ import {
 } from 'framer-motion';
 import { moonPath, phaseOf } from '../../lib/moon';
 import { todayIstanbul } from '../../lib/date';
-import { monthAfter, seasonGround } from '../../lib/seasons';
-import Landscape, { NIGHT_GROUND, type Ground } from '../scene/Landscape';
+import { monthAfter, SEASON_GROUND, seasonOf, type Season } from '../../lib/seasons';
+import Clouds from '../scene/Clouds';
+import Landscape, { NIGHT_GROUND, type Ground, type SeasonMix } from '../scene/Landscape';
+import { MOON_MARKS } from '../scene/Moon';
+import Weather from '../scene/Weather';
 import Stars from '../scene/Stars';
 import ReleaseDream, { STAR_AT } from './ReleaseDream';
 
@@ -106,7 +110,7 @@ export default function NightJourney() {
   const grounds = [
     NIGHT_GROUND,
     NIGHT_GROUND,
-    ...months.map((m) => seasonGround(m.index)),
+    ...months.map((m) => SEASON_GROUND[seasonOf(m.index)]),
   ];
 
   const useGround = (key: keyof Ground) =>
@@ -121,6 +125,30 @@ export default function NightJourney() {
     near: useGround('near'),
     tree: useGround('tree'),
   };
+
+  // Her durakta o ayın mevsimi görünür, aradaki kaydırmada biri diğerine karışır
+  const seasons = [seasonOf(base.getMonth()), ...months.map((m) => seasonOf(m.index))];
+  const useSeason = (s: Season) =>
+    useTransform(
+      scrollYProgress,
+      [0.14, ...CENTERS],
+      seasons.map((x): number => (x === s ? 1 : 0)),
+    );
+  const mix: SeasonMix = {
+    kis: useSeason('kis'),
+    bahar: useSeason('bahar'),
+    yaz: useSeason('yaz'),
+    guz: useSeason('guz'),
+  };
+  const [stop, setStop] = useState(0);
+  useMotionValueEvent(scrollYProgress, 'change', (p) => {
+    const marks = [0.14, ...CENTERS];
+    const nearest = marks.reduce(
+      (a, m, i) => (Math.abs(m - p) < Math.abs(marks[a] - p) ? i : a),
+      0,
+    );
+    setStop(nearest);
+  });
 
   // Son durakta seher söker
   const top = useTransform(
@@ -172,7 +200,13 @@ export default function NightJourney() {
           className="absolute left-0 top-0 h-16 w-16 md:h-28 md:w-28"
         >
           <circle r="50" fill="#1C2A73" opacity=".7" />
-          <motion.path d={moonShape} fill="#FFF3D0" />
+          <clipPath id="yolculuk-ayi">
+            <motion.path d={moonShape} />
+          </clipPath>
+          <g clipPath="url(#yolculuk-ayi)">
+            <circle r="50" fill="#FFF3D0" />
+            <path d={MOON_MARKS} fill="#E9CF97" fillOpacity=".6" />
+          </g>
         </motion.svg>
 
         {!reduced && (
@@ -195,7 +229,9 @@ export default function NightJourney() {
           </motion.svg>
         )}
 
-        <Landscape ground={ground} className="h-[35svh] md:h-[58svh]" />
+        <Clouds />
+        <Landscape ground={ground} mix={mix} className="h-[35svh] md:h-[58svh]" />
+        {now && <Weather season={seasons[stop]} />}
 
         <motion.div
           style={

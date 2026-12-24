@@ -1,48 +1,6 @@
-<!DOCTYPE html>
-<html lang="tr">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Bugünkü niyetin seni bekliyor</title>
-</head>
-<body style="margin: 0; padding: 0; background-color: #0d1b3e;">
-  <!-- Preheader -->
-  <div style="display: none; max-height: 0; overflow: hidden; mso-hide: all; font-size: 1px; line-height: 1px; color: #0d1b3e;">
-    Bugün için kendine bir niyet bırakmıştın.
-  </div>
-  <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="background-color: #0d1b3e;">
-    <tr>
-      <td align="center" style="padding: 40px 10px;">
-        <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="600" style="max-width: 600px; width: 100%; background-color: #faf8f3; border-radius: 16px;">
-          <tr>
-            <td align="center" style="padding: 36px 40px 8px; font-family: Georgia, serif; font-size: 26px; color: #0d1b3e;">HayalHanem</td>
-          </tr>
-          <tr>
-            <td align="center" style="padding: 0 40px 24px; font-family: Arial, Helvetica, sans-serif; font-size: 14px; color: #8a6d1f;">{{hijriDate}}</td>
-          </tr>
-          <tr>
-            <td style="padding: 0 40px 16px; font-family: Arial, Helvetica, sans-serif; font-size: 16px; color: #1a1a2e; line-height: 1.7;">
-              Selâmün Aleyküm <strong>{{name}}</strong>,<br>
-              Bugün için kendine şu niyeti bırakmıştın:
-            </td>
-          </tr>
-          <tr>
-            <td style="padding: 0 40px 24px;">
-              <div style="background-color: #f2ede1; border-left: 4px solid #c9a84c; border-radius: 8px; padding: 18px 20px; font-family: Georgia, serif; font-size: 18px; line-height: 1.7; color: #0d1b3e; white-space: pre-line;">{{intentions}}</div>
-            </td>
-          </tr>
-          <tr>
-            <td align="center" style="padding: 0 40px 36px;">
-              <a href="{{journalUrl}}" target="_blank" style="display: inline-block; padding: 16px 36px; background-color: #c9a84c; font-family: Arial, Helvetica, sans-serif; font-size: 16px; font-weight: bold; color: #0d1b3e; text-decoration: none; border-radius: 12px;">Günlüğüme Yaz</a>
-            </td>
-          </tr>
-        </table>
-        <p style="font-family: Arial, Helvetica, sans-serif; font-size: 12px; color: #8a9cc5; line-height: 1.8;">
-          Bu e-posta {{email}} adresine gönderilmiştir.<br>
-          <a href="{{settingsUrl}}" style="color: #c9a84c;">E-posta tercihlerimi yönet</a>
-        </p>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>
+<!-- Önizleme: Bugün için kendine bir niyet bırakmıştın. -->
+<h1 style="margin: 0 0 16px; font-family: Georgia, 'Times New Roman', serif; font-size: 30px; line-height: 1.2; color: #14215c;">Bugünkü niyetin</h1>
+<p style="margin: 0 0 18px;">Selâmün aleyküm {{name}},</p>
+<p style="margin: 0 0 18px;">{{hijriDate}}. Bugün için kendine şunu bırakmıştın:</p>
+<div style="margin: 0 0 22px; padding: 20px 24px; background-color: #e6edf8; border-top: 6px solid #0b6e70; font-family: Georgia, 'Times New Roman', serif; font-size: 21px; line-height: 1.6; white-space: pre-line;">{{intentions}}</div>
+<p style="margin: 6px 0 22px;"><a href="{{journalUrl}}" target="_blank" style="display: inline-block; padding: 15px 30px; background-color: #c21f3a; font-size: 18px; font-weight: bold; color: #ffffff; text-decoration: none; border-radius: 6px;">Günlüğüme yaz</a></p>

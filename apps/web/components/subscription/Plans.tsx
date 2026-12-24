@@ -8,6 +8,7 @@ import { errorMessage } from '../../hooks/useLoad';
 import { createCheckout } from '../../lib/api';
 import { isDemoMode } from '../../lib/supabase';
 import Button from '../ui/Button';
+import PlanPlant from './PlanPlant';
 import Modal from '../ui/Modal';
 import Notice from '../ui/Notice';
 
@@ -119,6 +120,7 @@ export default function Plans({ paymentResult }: { paymentResult?: string }) {
 
       <div className="grid gap-12 lg:grid-cols-[1.25fr_1fr_1fr] lg:gap-14">
         <section className="flex flex-col bg-kagit p-8 md:p-10">
+          <PlanPlant plan="free" />
           <h2 className="text-ara">Tohum</h2>
           <p className="my-4 font-display text-baslik">Ücretsiz</p>
           <ul className="mb-8 space-y-3 text-lg text-murekkep/85">
@@ -140,6 +142,7 @@ export default function Plans({ paymentResult }: { paymentResult?: string }) {
           const { nameTr, monthly, yearly } = PLAN_PRICING[plan];
           return (
             <section key={plan} className="flex flex-col py-8 md:py-10">
+              <PlanPlant plan={plan} />
               <h2 className="text-ara">{nameTr}</h2>
               <p className="my-4 font-display text-baslik">
                 {price(cycle === 'yearly' ? yearly : monthly)}

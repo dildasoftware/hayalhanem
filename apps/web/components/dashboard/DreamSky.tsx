@@ -5,9 +5,13 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { daysBetween, toHijri, type Dream } from '@hayalhanem/shared';
 import { formatDate } from '../../lib/date';
 import { phaseName, phaseOf } from '../../lib/moon';
+import { useNow } from '../../hooks/useNow';
+import { skyAt } from '../../lib/seasons';
+import Clouds from '../scene/Clouds';
 import Landscape from '../scene/Landscape';
 import Moon from '../scene/Moon';
 import Stars from '../scene/Stars';
+import Weather from '../scene/Weather';
 
 const TICKS = [
   { days: 30, label: '1 ay' },
@@ -50,34 +54,66 @@ export default function DreamSky({
   fulfilled: Dream[];
 }) {
   const reduced = useReducedMotion();
+  const now = useNow();
+  const sky = skyAt(now?.hour ?? 0);
   const stars = [...active]
     .sort((a, b) => (a.next_remind_at ?? '').localeCompare(b.next_remind_at ?? ''))
     .map((dream, i) => {
       const day = (dream.next_remind_at ?? dream.created_at).slice(0, 10);
       const x = xOf(daysBetween(today, day));
       const y = HEIGHTS[i % HEIGHTS.length];
-      // Sağda ev var: oradaki yıldızlar çatının üstünde kalsın
-      return { dream, x, y: x > 55 ? y * 0.2 : y };
+      // Geniş ekranda sağda ev var: oradaki yıldızlar çatının üstünde kalsın
+      return { dream, x, y: x > 55 ? y * 0.2 : y, narrowY: y };
     });
   const crowded = stars.length > 6;
 
   return (
-    <div className="absolute inset-0 overflow-hidden bg-gradient-to-b from-gece to-[#2F4FBE]">
-      <Stars className="opacity-60" />
+    <div
+      className="absolute inset-0 overflow-hidden"
+      style={{ backgroundImage: `linear-gradient(${sky.gradient} 92%)` }}
+    >
+      <div style={{ opacity: sky.stars }}>
+        <Stars />
+      </div>
+      <Clouds />
       <Moon
         phase={phaseOf(today)}
         label={`Bu gece ay: ${phaseName(phaseOf(today))}, ${toHijri(today).label}`}
         className="absolute right-5 top-24 h-14 w-14 md:right-[6%] md:h-24 md:w-24"
       />
-      <Landscape className="h-[28%] md:h-[36%]" />
+      <Landscape season={now?.season} className="h-[28%] md:h-[36%]" />
+      {now && <Weather season={now.season} />}
 
       <div className="absolute inset-x-0 bottom-[32%] top-[45%] md:bottom-[38%] md:top-[40%]">
+        {/* Hayalleri dönüş sırasıyla bağlayan takımyıldız */}
+        {!crowded && stars.length > 1 && (
+          <svg
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+            className="absolute inset-0 hidden h-full w-full overflow-visible md:block"
+          >
+            <motion.path
+              d={`M${stars.map((s) => `${s.x} ${s.y}`).join('L')}`}
+              fill="none"
+              stroke="#FFE2A0"
+              strokeOpacity=".55"
+              strokeWidth="2"
+              vectorEffect="non-scaling-stroke"
+              initial={reduced ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 1.2, delay: 1.8 }}
+            />
+          </svg>
+        )}
         <ul aria-label="Göğündeki hayaller">
-          {stars.map(({ dream, x, y }, i) => (
+          {stars.map(({ dream, x, y, narrowY }, i) => (
             <motion.li
               key={dream.id}
-              className="absolute"
-              style={{ left: `${x}%`, top: `${y}%` }}
+              className="absolute top-[var(--dar)] md:top-[var(--genis)]"
+              style={
+                { left: `${x}%`, '--dar': `${narrowY}%`, '--genis': `${y}%` } as object
+              }
               initial={reduced ? false : { y: 260, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               transition={{
@@ -128,7 +164,7 @@ export default function DreamSky({
       {stars.length > 0 && (
         <div
           aria-hidden="true"
-          className="absolute inset-x-0 bottom-[5%] hidden text-lg text-white md:block"
+          className="absolute inset-x-0 bottom-[5%] hidden text-lg font-bold text-murekkep md:block"
         >
           <span className="absolute left-[4%]">Bugün</span>
           {TICKS.map((t) => (

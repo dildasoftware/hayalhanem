@@ -53,13 +53,30 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#039;');
 }
 
+const readTemplate = (file: string): string =>
+  fs.readFileSync(path.join(TEMPLATES_DIR, `${file}.html`), 'utf-8');
+
 /**
- * Şablondaki {{degisken}} alanlarını HTML-escape ederek doldurur.
+ * Ortak düzene (layout.html) mailin içeriğini yerleştirir ve {{degisken}} alanlarını
+ * HTML-escape ederek doldurur. İçerik dosyasının ilk satırı önizleme metnidir:
+ * <!-- Önizleme: ... -->
+ *
  * Karşılığı olmayan alan kalırsa hata fırlatır; kullanıcıya "{{name}}" yazan mail gitmez.
  */
 export function renderTemplate(name: TemplateName, vars: Record<string, string>): string {
-  const html = fs.readFileSync(path.join(TEMPLATES_DIR, `${name}.html`), 'utf-8');
-  const values: Record<string, string> = { settingsUrl: url('/ayarlar'), ...vars };
+  const content = readTemplate(name);
+  const preview = /^<!-- Önizleme: (.*) -->\n/.exec(content);
+  if (!preview) throw new Error(`E-posta şablonu ${name}: önizleme satırı eksik`);
+
+  const html = readTemplate('layout')
+    .replace('<!--ONIZLEME-->', () => preview[1])
+    .replace('<!--ICERIK-->', () => content.slice(preview[0].length));
+
+  const values: Record<string, string> = {
+    siteUrl: url('/'),
+    settingsUrl: url('/ayarlar'),
+    ...vars,
+  };
   return html.replace(/\{\{(\w+)\}\}/g, (_match, key: string) => {
     const value = values[key];
     if (value === undefined) {

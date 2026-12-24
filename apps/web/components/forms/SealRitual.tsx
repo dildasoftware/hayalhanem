@@ -4,8 +4,10 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useAnimate, useReducedMotion } from 'framer-motion';
 import { formatDate } from '../../lib/date';
+import { useNow } from '../../hooks/useNow';
 import Landscape from '../scene/Landscape';
 import Stars from '../scene/Stars';
+import Weather from '../scene/Weather';
 import WaxSeal from '../scene/WaxSeal';
 
 /** Mektup katlanır, mühürlenir, evin üstünden göğe çıkıp yıldız olur. */
@@ -18,6 +20,7 @@ export default function SealRitual({
 }) {
   const [scope, animate] = useAnimate<HTMLDivElement>();
   const reduced = useReducedMotion();
+  const now = useNow();
   const [done, setDone] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -73,7 +76,8 @@ export default function SealRitual({
       className="gece fixed inset-0 z-50 overflow-hidden bg-gradient-to-b from-gece to-[#2F4FBE] text-white"
     >
       <Stars />
-      <Landscape className="h-[42svh] md:h-[52svh]" />
+      <Landscape season={now?.season} className="h-[42svh] md:h-[52svh]" />
+      {now && <Weather season={now.season} />}
 
       <svg
         data-yildiz

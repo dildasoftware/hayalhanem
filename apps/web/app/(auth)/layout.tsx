@@ -1,6 +1,5 @@
 import Logo from '../../components/layout/Logo';
-import Landscape from '../../components/scene/Landscape';
-import Stars from '../../components/scene/Stars';
+import NightScene from '../../components/scene/NightScene';
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -11,12 +10,8 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       <main className="flex items-center justify-center px-5 pb-16 pt-28">
         <div className="w-full max-w-md">{children}</div>
       </main>
-      <div
-        aria-hidden="true"
-        className="relative hidden overflow-hidden bg-gradient-to-b from-gece to-[#2F4FBE] lg:block"
-      >
-        <Stars />
-        <Landscape className="h-[60%]" />
+      <div className="relative hidden lg:block">
+        <NightScene height="h-[60%]" />
       </div>
     </div>
   );

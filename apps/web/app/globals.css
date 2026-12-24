@@ -60,6 +60,12 @@
   }
 }
 
+/* Ölçek ve dönüş, SVG parçasının kendi merkezinden */
+.animate-duman {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

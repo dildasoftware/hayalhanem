@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { Inspiration } from '@hayalhanem/shared';
 import { errorMessage, useLoad } from '../../hooks/useLoad';
 import { getDailyInspiration, getRandomInspiration } from '../../lib/api';
+import CiniBand from '../scene/CiniBand';
 import Notice from '../ui/Notice';
 import AyetCard from './AyetCard';
 
@@ -29,8 +30,8 @@ export default function InspirationCorner() {
   };
 
   return (
-    <div className="flex min-h-[92svh] flex-col justify-center bg-cini pb-20 pt-32 text-white">
-      <div className="sayfa w-full">
+    <div className="flex min-h-[92svh] flex-col bg-cini text-white">
+      <div className="sayfa flex w-full flex-grow flex-col justify-center pb-20 pt-32">
         <h1 className="mb-10 text-ara">{random ? 'Bir söz daha' : 'Bugünün sözü'}</h1>
         {daily.error ? (
           <Notice tone="error" onRetry={daily.reload}>
@@ -66,6 +67,7 @@ export default function InspirationCorner() {
           )}
         </div>
       </div>
+      <CiniBand />
     </div>
   );
 }
