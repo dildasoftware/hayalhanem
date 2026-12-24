@@ -163,7 +163,7 @@ export default function AbonelikPage() {
             variant="ghost" 
             className="w-full border-accent text-accent hover:bg-accent hover:text-primary"
             onClick={() => handleSubscribe('flower')}
-            isLoading={loadingPlan === 'flower'}
+            loading={loadingPlan === 'flower'}
             disabled={loadingPlan !== null}
           >
             {PLAN_PRICING.flower.nameTr} Planını Seç
@@ -208,7 +208,7 @@ export default function AbonelikPage() {
             variant="gold" 
             className="w-full shadow-glow"
             onClick={() => handleSubscribe('oak')}
-            isLoading={loadingPlan === 'oak'}
+            loading={loadingPlan === 'oak'}
             disabled={loadingPlan !== null}
           >
             {PLAN_PRICING.oak.nameTr} Planını Seç

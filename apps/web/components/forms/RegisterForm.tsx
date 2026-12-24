@@ -118,7 +118,7 @@ export default function RegisterForm() {
         type="submit"
         variant="gold"
         className="w-full"
-        isLoading={loading}
+        loading={loading}
       >
         Kayıt Ol
       </Button>

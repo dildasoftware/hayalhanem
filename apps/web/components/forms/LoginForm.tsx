@@ -86,7 +86,7 @@ export default function LoginForm() {
         type="submit"
         variant="gold"
         className="w-full"
-        isLoading={loading}
+        loading={loading}
       >
         Giriş Yap
       </Button>

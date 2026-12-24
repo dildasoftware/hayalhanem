@@ -279,7 +279,7 @@ export default function DreamForm() {
                 variant="gold"
                 onClick={handleSeal}
                 disabled={intervals.length === 0 || loading}
-                isLoading={loading}
+                loading={loading}
                 className="w-2/3"
               >
                 Mühürle

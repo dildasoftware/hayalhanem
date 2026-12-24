@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
-import type { User as SupabaseUser, Session } from '@supabase/supabase-js';
+import type { AuthChangeEvent, User as SupabaseUser, Session } from '@supabase/supabase-js';
 
 export interface AuthState {
   user: SupabaseUser | null;
@@ -38,7 +38,7 @@ export function useAuth() {
 
     // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
+      (_event: AuthChangeEvent, session: Session | null) => {
         setState({
           user: session?.user ?? null,
           session,

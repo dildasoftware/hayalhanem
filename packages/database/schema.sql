@@ -87,8 +87,6 @@ CREATE TYPE inspiration_category AS ENUM (
 -- ---------------------------------------------------------------------------
 -- 3.1 users
 -- ---------------------------------------------------------------------------
-COMMENT ON TABLE users IS 'Authenticated application users, synced from Supabase Auth';
-
 CREATE TABLE users (
   id              uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
   email           varchar     UNIQUE NOT NULL,
@@ -102,6 +100,7 @@ CREATE TABLE users (
   updated_at      timestamptz
 );
 
+COMMENT ON TABLE users IS 'Authenticated application users, synced from Supabase Auth';
 COMMENT ON COLUMN users.plan IS 'Current subscription tier: free, flower, or oak';
 COMMENT ON COLUMN users.dream_count IS 'Denormalized active dream count, maintained by trigger';
 COMMENT ON COLUMN users.timezone IS 'IANA timezone used for reminder scheduling';
@@ -143,12 +142,14 @@ CREATE TABLE reminders (
   sent_at      timestamptz,
   month_number int,
   response     reminder_response,
+  note         text,
   responded_at timestamptz,
   created_at   timestamptz       NOT NULL DEFAULT now()
 );
 
 COMMENT ON TABLE reminders IS 'Individual reminder instances sent to users about their dreams';
 COMMENT ON COLUMN reminders.month_number IS 'Which month offset this reminder corresponds to (e.g. 1, 3, 6, 12)';
+COMMENT ON COLUMN reminders.note IS 'Optional note the user writes while answering the reminder';
 COMMENT ON COLUMN reminders.response IS 'User''s self-reported progress on this dream';
 
 -- ---------------------------------------------------------------------------
@@ -520,6 +521,24 @@ COMMENT ON FUNCTION increment_inspiration_used_count IS
 CREATE UNIQUE INDEX idx_subscriptions_payment_token
   ON subscriptions (iyzico_payment_token)
   WHERE iyzico_payment_token IS NOT NULL;
+
+-- ============================================================================
+-- 9. TABLE PRIVILEGES
+-- RLS yalnızca "hangi satır" sorusunu yanıtlar, "hangi sütun" sorusunu değil.
+-- Tüm yazma işlemleri Express API (service_role) üzerinden geçer; plan limiti
+-- ve ödeme kuralları orada uygulanır. Tarayıcıdaki anon anahtar ile doğrudan
+-- yazma kapatılır (aksi hâlde kullanıcı kendi plan'ını 'oak' yapabilir).
+-- ============================================================================
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE
+  ON users, dreams, reminders, inspirations, subscriptions, daily_inspirations
+  FROM anon, authenticated;
+
+-- Kullanıcı yalnızca zararsız profil alanlarını doğrudan güncelleyebilir
+GRANT UPDATE (name, avatar_url, timezone) ON users TO authenticated;
+
+-- Sayaç fonksiyonu yalnızca backend tarafından çağrılır
+REVOKE EXECUTE ON FUNCTION increment_inspiration_used_count(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION increment_inspiration_used_count(uuid) TO service_role;
 
 -- ============================================================================
 -- END OF SCHEMA

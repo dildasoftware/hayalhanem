@@ -1,12 +1,28 @@
 import { z } from 'zod';
 import dotenv from 'dotenv';
+import fs from 'fs';
 import path from 'path';
 
 /**
- * Monorepo kökündeki .env dosyasını yükle.
+ * Monorepo kökündeki .env dosyasını bulur.
+ * Kaynak (src/config) ve derlenmiş (dist) hâlde klasör derinliği farklı olduğu için
+ * sabit göreli yol yerine yukarı doğru aranır.
  * CI ortamında env değişkenleri doğrudan inject edilir, dosya bulunamasa da sorun yok.
  */
-dotenv.config({ path: path.resolve(__dirname, '../../../../.env') });
+function findEnvFile(startDir: string): string | undefined {
+  let dir = startDir;
+  for (;;) {
+    // Kök dizin, package-lock.json ile tanınır (apps/api/.env kopyası seçilmesin)
+    if (fs.existsSync(path.join(dir, 'package-lock.json'))) {
+      return path.join(dir, '.env');
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) return undefined;
+    dir = parent;
+  }
+}
+
+dotenv.config({ path: findEnvFile(__dirname) });
 
 /**
  * Başlangıçta tüm zorunlu ortam değişkenlerini doğrulayan Zod şeması.
@@ -70,6 +86,13 @@ const envSchema = z.object({
 
   /** JWT secret (minimum 32 karakter) */
   JWT_SECRET: z.string().min(32),
+
+  /**
+   * API'nin önündeki güvenilir proxy sayısı (Railway/Render/Nginx için genelde 1).
+   * 0 iken X-Forwarded-For yok sayılır; proxy arkasında 0 bırakılırsa
+   * tüm ziyaretçiler tek IP görünür ve rate limit'i paylaşır.
+   */
+  TRUST_PROXY: z.coerce.number().int().min(0).default(0),
 
   /** Cron job timezone */
   CRON_TIMEZONE: z.string().default('Europe/Istanbul'),

@@ -2,5 +2,11 @@
   "name": "@hayalhanem/database",
   "version": "1.0.0",
   "private": true,
-  "description": "Database schemas and seed data for HayalHanem"
+  "description": "Database schemas and seed data for HayalHanem",
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4"
+  }
 }
