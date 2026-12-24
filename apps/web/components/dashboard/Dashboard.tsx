@@ -7,6 +7,7 @@ import {
   holyDayOn,
   nextHolyDay,
   toHijri,
+  type Dream,
   type DreamStatus,
 } from '@hayalhanem/shared';
 import { useLoad } from '../../hooks/useLoad';
@@ -18,6 +19,8 @@ import Notice from '../ui/Notice';
 import DreamRow from './DreamRow';
 import DreamSky from './DreamSky';
 
+/** Göğün gereksiz yere yeniden kurulmaması için sabit boş liste */
+const NONE: Dream[] = [];
 const PAGE_SIZE = 8;
 const FILTERS: { status: DreamStatus; label: string }[] = [
   { status: 'active', label: 'Gökte' },
@@ -44,11 +47,11 @@ export default function Dashboard() {
   return (
     <>
       <section className="gece relative h-[92svh] min-h-[620px] overflow-hidden bg-gece text-white md:h-[84svh]">
-        {today && sky.data && (
+        {today && (
           <DreamSky
             today={today}
-            active={sky.data.active.data ?? []}
-            fulfilled={sky.data.fulfilled.data ?? []}
+            active={sky.data?.active.data ?? NONE}
+            fulfilled={sky.data?.fulfilled.data ?? NONE}
           />
         )}
         <div className="sayfa pointer-events-none relative pt-28">

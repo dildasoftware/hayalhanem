@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import NightJourney from '../components/landing/NightJourney';
+import Verse from '../components/landing/Verse';
 import Tonight from '../components/landing/Tonight';
 import Footer from '../components/layout/Footer';
 import CiniBand from '../components/scene/CiniBand';
@@ -22,23 +23,7 @@ export default function LandingPage() {
 
         <section className="bg-cini text-white">
           <CiniBand />
-          <figure className="sayfa py-24 md:py-32">
-            <blockquote>
-              <p
-                lang="ar"
-                dir="rtl"
-                className="font-arapca text-4xl leading-[2] md:text-6xl md:leading-[2]"
-              >
-                وَإِذَا سَأَلَكَ عِبَادِي عَنِّي فَإِنِّي قَرِيبٌ
-              </p>
-              <p className="mt-8 max-w-2xl text-2xl md:text-3xl">
-                Kullarım sana beni sorduğunda, şüphesiz ben çok yakınım.
-              </p>
-            </blockquote>
-            <figcaption className="mt-4 text-xl text-white/85">
-              Bakara Suresi, 186
-            </figcaption>
-          </figure>
+          <Verse />
           <CiniBand />
         </section>
 

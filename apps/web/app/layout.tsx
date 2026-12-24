@@ -38,7 +38,7 @@ export const metadata: Metadata = {
       'İslami içerikli hayal zaman kapsülü. Hayallerini yaz, mühürle, zamanı gelince hatırla.',
     images: [
       {
-        url: '/og-image.png',
+        url: '/og-image.jpg',
         width: 1200,
         height: 630,
         alt: 'HayalHanem',
@@ -50,7 +50,7 @@ export const metadata: Metadata = {
     title: 'HayalHanem: hayalini göğe bırak',
     description:
       'İslami içerikli hayal zaman kapsülü. Hayallerini yaz, mühürle, zamanı gelince hatırla.',
-    images: ['/og-image.png'],
+    images: ['/og-image.jpg'],
   },
   robots: {
     index: true,

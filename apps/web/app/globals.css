@@ -15,6 +15,26 @@
     text-wrap: balance;
   }
 
+  /* Sayfa açılınca başlık mürekkeple yazılır gibi belirir */
+  h1 {
+    padding-bottom: 0.25em;
+    margin-bottom: -0.25em;
+    animation: murekkep 1.1s 0.15s cubic-bezier(0.3, 0, 0.2, 1) backwards;
+  }
+  @keyframes murekkep {
+    from,
+    to {
+      mask-image: linear-gradient(100deg, #000 45%, transparent 55%);
+      mask-size: 260% 100%;
+    }
+    from {
+      mask-position: 100% 0;
+    }
+    to {
+      mask-position: 0 0;
+    }
+  }
+
   p {
     text-wrap: pretty;
   }
@@ -55,15 +75,28 @@
     background-attachment: local;
   }
 
+  /* 3B sahnenin üstündeki yazı her saatte ve mevsimde okunsun */
+  .perde {
+    background: linear-gradient(
+      to right,
+      rgb(7 13 36 / 0.62),
+      rgb(7 13 36 / 0.34) 34%,
+      transparent 60%
+    );
+  }
+  @media (max-width: 767px) {
+    .perde {
+      background: linear-gradient(
+        rgb(7 13 36 / 0.6),
+        rgb(7 13 36 / 0.3) 55%,
+        transparent 72%
+      );
+    }
+  }
+
   .sayfa {
     @apply mx-auto w-full max-w-6xl px-5 md:px-8;
   }
-}
-
-/* Ölçek ve dönüş, SVG parçasının kendi merkezinden */
-.animate-duman {
-  transform-box: fill-box;
-  transform-origin: center;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -52,13 +52,16 @@ npm run test         # API (Jest) + veritabanı şeması (node:test, PGlite)
   - `renewalCron`: `0 10 * * *` (10:00)
   - Graceful shutdown için tüm görevler `stop*Cron()` ile durdurulur.
 - **Tasarım: "Hayalhane"** (`apps/web/tailwind.config.ts`)
-  - Fikir: penceresi hep yanan bir ev; hayaller pencereden çıkıp gökte yıldız olur. Osmanlı minyatürünün düz boyaları, gölge ve cam efekti yok.
+  - Fikir: göl kıyısında penceresi hep yanan bir ev; hayaller pencereden çıkıp gökte ışık olur.
+  - **3B dünya** `components/world/`: `engine/` saf three.js (React bilmez), `World.tsx` onu sayfaya bağlar. Uygulamada tek dünya ve tek tuval vardır; sayfa değişince tuval taşınır, kamera yeni `view`'e uçar. Sahne açılamazsa `public/dunya/<saat>[-dik].webp` görselleri kalır.
+  - Mevsim, saat ve ay gerçektir: `useNow`, `lib/seasons.ts`, `lib/moon.ts`. Işık renkleri `engine/looks.ts`, kamera noktaları `createWorld.ts` içindeki `WIDE`/`TALL`.
+  - Ağaçlar `public/dunya/*.bin`: @dgreenheck/ez-tree (MIT) ile üretilip sıkıştırıldı. Dokular three.js örneklerinden (MIT); ay yüzeyi NASA kaynaklı.
+  - Three yalnızca dinamik `import` ile yüklenir; ilk sayfa paketine sokma. Yeni geometri eklerken telefonda `small` dalını da düşün.
   - Renkler: `gece`/`lapis` gök, `ay` sayfa zemini, `kagit` yazı yüzeyi, `murekkep` metin, `lal` yalnızca ana eylem ve mühür, `cini` bağlantı/tamamlanan, `safran` ışık ve gerçekleşen hayal
   - Yazı: `font-display` Rakkas, `font-sans` Alegreya Sans, `font-arapca` Amiri (paketten yüklenir, Google Fonts'a istek yok)
-  - Sahne parçaları `components/scene/`: `Landscape`, `Moon`, `Stars`, `WaxSeal`. Ay her yerde gerçek hicri günün evresidir (`lib/moon.ts`).
-  - Mevsim (`lib/seasons.ts`, `SeasonDetails`, `Weather`) ziyaretçinin ayından, panel göğü İstanbul saatinden gelir. Yazılar sol yarıda durduğu için bulut ve hava efektleri sağda yoğunlaşır.
-  - E-postalar: ortak `layout.html` + içerik dosyası; ilk satır `<!-- Önizleme: ... -->`. Başlık görseli `public/mail/gece.png`. Ayet satış metninde kullanılmaz, olmayan özellik vaat edilmez.
-  - Hareket anlam taşır: hayal bırakma, mühürleme, mühür kırma, kaydırınca geçen aylar. Süs için kart/hover animasyonu ekleme; `prefers-reduced-motion` her yeni harekette desteklenir.
+  - Yazılar sol yarıda durur; `.perde` altlarını karartır. `components/scene/` içinde düz çizimler: `Moon` (fotoğraf), `WaxSeal`, `CiniBand`, `StarShape` (3B yokken).
+  - E-postalar: ortak `layout.html` + içerik dosyası; ilk satır `<!-- Önizleme: ... -->`. Başlık görseli `public/mail/gece.jpg`. Ayet satış metninde kullanılmaz, olmayan özellik vaat edilmez.
+  - Hareket anlam taşır: hayal bırakma, mühürleme, mühür kırma, kaydırınca geçen aylar, suya dokununca halka, mürekkeple yazılan başlık. Süs için kart/hover animasyonu ekleme; `prefers-reduced-motion` her yeni harekette desteklenir.
 
 ## Değişmez Kurallar
 
@@ -67,13 +70,13 @@ npm run test         # API (Jest) + veritabanı şeması (node:test, PGlite)
 - `mailService` fonksiyonları başarısızlıkta hata fırlatır; "gönderildi" işareti ancak sonrasında yazılır.
 - Hayal başlığı e-posta konusuna ve önizleme metnine yazılmaz.
 - Web'de API çağrıları yalnızca `lib/api.ts` üzerinden. Yeni uç nokta eklersen `lib/demo.ts`'e de ekle.
-- Dini içerik kaynaksız eklenmez. Kandiller hesaplanmaz, Diyanet listesinden girilir (`packages/shared/types/calendar.ts`, liste 2027 sonunda biter).
+- Dini içerik kaynaksız eklenmez: yeni söz `verified = false` başlar, `npm run verify-sources -w packages/database` ile denetlenir. Kandiller hesaplanmaz, Diyanet listesinden girilir (`packages/shared/types/calendar.ts`, liste 2027 sonunda biter).
 
 ## Açık İşler
 
 1. Gerçek Supabase projesi, Resend alan adı ve `.env` değerleri (şu an placeholder, uygulama demo modunda).
 2. Kayıtta e-posta doğrulaması yok (`email_confirm: true`).
-3. İlham sözlerinin kaynak kontrolü; alim sözleri `is_active = false`.
+3. İlham: 72 söz `verified`, 33 söz gizli. Meallerin ve gizli sözlerin ehli tarafından okunması gerekiyor (`docs/VERI.md`).
 4. Ödeme: sandbox testi, gerçek alıcı bilgileri, sonra `PAYMENTS_ENABLED`.
 5. Yasal metinler taslak.
 6. Yapılmayan plan özellikleri: Cuma özeti cron'u, paylaşım kartı, AI analiz, aile paylaşımı.

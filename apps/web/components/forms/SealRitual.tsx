@@ -4,11 +4,12 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useAnimate, useReducedMotion } from 'framer-motion';
 import { formatDate } from '../../lib/date';
-import { useNow } from '../../hooks/useNow';
-import Landscape from '../scene/Landscape';
-import Stars from '../scene/Stars';
-import Weather from '../scene/Weather';
+import StarShape from '../scene/StarShape';
+import World, { type SkyLight } from '../world/World';
 import WaxSeal from '../scene/WaxSeal';
+
+/** Mektubun yıldıza dönüştüğü yer */
+const RISEN: SkyLight[] = [{ id: 'mektup', x: 0.5, y: 0.17, bright: true }];
 
 /** Mektup katlanır, mühürlenir, evin üstünden göğe çıkıp yıldız olur. */
 export default function SealRitual({
@@ -20,7 +21,7 @@ export default function SealRitual({
 }) {
   const [scope, animate] = useAnimate<HTMLDivElement>();
   const reduced = useReducedMotion();
-  const now = useNow();
+  const [live, setLive] = useState(false);
   const [done, setDone] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -52,11 +53,6 @@ export default function SealRitual({
       }
       if (cancelled) return;
       animate('[data-mektup]', { opacity: 0 }, { duration: 0 });
-      animate(
-        '[data-yildiz]',
-        { scale: [0, 1.5, 1], opacity: 1 },
-        { duration: reduced ? 0 : 0.7 },
-      );
       setDone(true);
     };
     void run();
@@ -73,22 +69,22 @@ export default function SealRitual({
   return (
     <div
       ref={scope}
-      className="gece fixed inset-0 z-50 overflow-hidden bg-gradient-to-b from-gece to-[#2F4FBE] text-white"
+      className="gece fixed inset-0 z-50 overflow-hidden bg-gece text-white"
     >
-      <Stars />
-      <Landscape season={now?.season} className="h-[42svh] md:h-[52svh]" />
-      {now && <Weather season={now.season} />}
+      <World
+        view="gok"
+        hour="gece"
+        lights={done ? RISEN : undefined}
+        onLive={setLive}
+        className="z-0"
+      />
+      <div className="perde pointer-events-none absolute inset-0" />
 
-      <svg
-        data-yildiz
-        viewBox="-40 -40 80 80"
-        aria-hidden="true"
-        className="absolute left-1/2 top-[13svh] -ml-14 h-28 w-28 opacity-0"
-      >
-        <circle r="38" fill="#F6B93B" opacity=".14" />
-        <circle r="22" fill="#F6B93B" opacity=".3" />
-        <path d="M0-28L5-5L28 0L5 5L0 28L-5 5L-28 0L-5-5Z" fill="#FFF3D0" />
-      </svg>
+      {done && !live && (
+        <div className="absolute left-1/2 top-[17svh] -translate-x-1/2 -translate-y-1/2 scale-150">
+          <StarShape bright />
+        </div>
+      )}
 
       <div
         data-mektup
@@ -115,11 +111,11 @@ export default function SealRitual({
       </div>
 
       {done && (
-        <div className="sayfa relative pt-[31svh] text-center">
+        <div className="sayfa relative pt-[26svh]">
           <h1
             ref={heading}
             tabIndex={-1}
-            className="mx-auto max-w-[18ch] text-baslik focus:outline-none"
+            className="max-w-[14ch] text-baslik focus:outline-none"
           >
             “{title}” artık gökte
           </h1>

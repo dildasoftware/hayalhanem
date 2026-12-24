@@ -1,5 +1,5 @@
 import Logo from '../../components/layout/Logo';
-import NightScene from '../../components/scene/NightScene';
+import World from '../../components/world/World';
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -11,7 +11,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         <div className="w-full max-w-md">{children}</div>
       </main>
       <div className="relative hidden lg:block">
-        <NightScene height="h-[60%]" />
+        <World view="kapi" />
       </div>
     </div>
   );

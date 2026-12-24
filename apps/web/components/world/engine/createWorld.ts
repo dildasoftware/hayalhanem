@@ -1,0 +1,644 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import type { Hour, Season } from '../../../lib/seasons';
+import { createAir, createMist } from './air';
+import { createDock, createHouse, createMosque } from './house';
+import { createLand, heightAt, HOUSE_AT } from './land';
+import { LOOKS } from './looks';
+import {
+  createFlowers,
+  createForest,
+  createGrass,
+  createTrees,
+  loadTree,
+  spruceSpots,
+} from './plants';
+import { createUniforms, glowTexture, lerp, RIPPLES, smooth } from './shared';
+import { createSky } from './sky';
+import { createWater, DETAIL_LAYER } from './water';
+
+export interface SkyLight {
+  id: string;
+  /** Ekrandaki yeri, 0-1 */
+  x: number;
+  y: number;
+  bright?: boolean;
+}
+
+export interface WorldState {
+  hour: Hour;
+  season: Season;
+  /** Ay evresi: 0 yeni ay, 0.5 dolunay */
+  phase: number;
+}
+
+/** Kaydırma yolculuğu ya da sabit bakış */
+export type View = 'yolculuk' | 'gok' | 'mektup' | 'kapi';
+
+export interface WorldOptions extends WorldState {
+  view: View;
+}
+
+export interface World {
+  /** Işıkların her karedeki ekran yeri; etiketler onları izler */
+  onLight: ((id: string, x: number, y: number) => void) | null;
+  /** En düşük çözünürlükte bile akmıyorsa bir kez çağrılır */
+  onWeak: (() => void) | null;
+  /** Kamerayı bulunduğu yerden yeni bakışa uçurur; bırakılmış ışıkları temizler */
+  setView(view: View, seconds?: number): void;
+  set(state: Partial<WorldState>, seconds?: number): void;
+  setProgress(p: number): void;
+  /** Ay evresini geçiş yapmadan değiştirir */
+  setPhase(phase: number): void;
+  setLights(list: SkyLight[]): void;
+  /** Pencereden çıkan ışığı ekrandaki yere uçurur; yerine varınca çözülür */
+  release(x: number, y: number, seconds?: number): Promise<void>;
+  pointer(x: number, y: number): void;
+  /** Ekranda dokunulan yer suya denk gelirse halka açar */
+  ripple(x: number, y: number): void;
+  resize(): void;
+  start(): void;
+  stop(): void;
+  /** Tek kare çizer (hareket azaltma açıkken ve önizleme üretirken) */
+  still(time?: number): void;
+  dispose(): void;
+}
+
+type V3 = [number, number, number];
+type Shot = { p: number; at: V3; to: V3; fov: number };
+
+const WIDE: Record<View, Shot[]> = {
+  yolculuk: [
+    { p: 0, at: [0, 2.55, 15.5], to: [3.4, 5.3, -20], fov: 43 },
+    { p: 0.14, at: [0, 2.6, 14.4], to: [3.4, 5.6, -20], fov: 43 },
+    { p: 0.27, at: [0.6, 2.5, 8], to: [4.6, 5, -22], fov: 43 },
+    { p: 0.46, at: [-2.6, 2.3, 6], to: [3, 4.6, -24], fov: 43 },
+    { p: 0.65, at: [-6.5, 4.2, 6], to: [2.6, 5, -26], fov: 43 },
+    { p: 0.84, at: [-9, 10, 6], to: [2.4, 6, -30], fov: 46 },
+    { p: 1, at: [-13, 17, 12], to: [1, 7, -40], fov: 47 },
+  ],
+  gok: [{ p: 0, at: [0, 2.7, 15], to: [3, 13, -20], fov: 54 }],
+  mektup: [{ p: 0, at: [1, 2.4, 12], to: [2.4, 5.4, -20], fov: 46 }],
+  kapi: [{ p: 0, at: [3, 2.5, 9], to: [8.6, 5.4, -20], fov: 50 }],
+};
+/** Dik ekranda yazı üstte, ev altta durur */
+const TALL: Record<View, Shot[]> = {
+  yolculuk: [
+    { p: 0, at: [2, 2.6, 15.5], to: [9, 17, -20], fov: 62 },
+    { p: 0.14, at: [2, 2.6, 14.5], to: [9, 17, -20], fov: 62 },
+    { p: 0.27, at: [2, 2.6, 10], to: [9.4, 13.5, -20], fov: 62 },
+    { p: 0.46, at: [1, 2.6, 6], to: [9.6, 11.2, -20], fov: 62 },
+    { p: 0.65, at: [0, 4, 6], to: [9.4, 11.4, -22], fov: 62 },
+    { p: 0.84, at: [-2, 9, 11], to: [8, 11.4, -24], fov: 62 },
+    { p: 1, at: [-4, 14, 16], to: [7, 11.6, -28], fov: 62 },
+  ],
+  gok: [{ p: 0, at: [2, 2.7, 15], to: [8, 16, -20], fov: 66 }],
+  mektup: [{ p: 0, at: [2, 2.6, 13], to: [8.5, 10, -20], fov: 62 }],
+  kapi: [{ p: 0, at: [2, 2.6, 13], to: [8.5, 8, -20], fov: 62 }],
+};
+
+const MOON = {
+  yolculuk: new THREE.Vector3(0.235, 0.34, -1).normalize(),
+  // Panelde kamera yukarı baktığı için ay da yükselir
+  gok: new THREE.Vector3(0.33, 0.73, -1).normalize(),
+  // Telefonda yazının sağ üstünde
+  dik: new THREE.Vector3(0.38, 0.98, -1).normalize(),
+};
+const SEASON_ON = {
+  kis: [1, 0, 0, 0],
+  bahar: [0, 1, 0, 0],
+  yaz: [0, 0, 1, 0],
+  guz: [0, 0, 0, 1],
+} as const;
+
+export async function createWorld(
+  canvas: HTMLCanvasElement,
+  opts: WorldOptions,
+): Promise<World> {
+  const small = Math.min(window.innerWidth, window.innerHeight) < 700;
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: small,
+    powerPreference: 'high-performance',
+    // Ekran kartı olmayan bilgisayarda yavaş çizmek yerine hazır görsel gösterilir
+    failIfMajorPerformanceCaveat: true,
+  });
+  // Bazı tarayıcılar yukarıdaki isteğe rağmen işlemciyle çizer; o zaman da görsele dönülür
+  const gl = renderer.getContext();
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  const card = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+  if (/swiftshader|llvmpipe|basic render|software/i.test(card)) {
+    renderer.dispose();
+    renderer.forceContextLoss();
+    throw new Error('Ekran kartı yok');
+  }
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+
+  const loader = new THREE.TextureLoader();
+  const tex = (n: string) => loader.loadAsync(`/dunya/${n}.webp`);
+  const [grassMap, waterMap, moonMap, needle, leaf, bark, atlas, spruce, oak] =
+    await Promise.all([
+      tex('cimen'),
+      tex('su'),
+      tex('ay'),
+      tex('igne'),
+      tex('yaprak'),
+      tex('kabuk'),
+      tex('orman'),
+      loadTree('/dunya/ladin.bin'),
+      loadTree('/dunya/mese.bin'),
+    ]).catch((e) => {
+      renderer.dispose();
+      throw e;
+    });
+
+  let view = opts.view;
+  const camera = new THREE.PerspectiveCamera(
+    43,
+    window.innerWidth / window.innerHeight,
+    0.3,
+    1600,
+  );
+  const moonOf = (v: View) =>
+    camera.aspect < 0.95 ? MOON.dik : v === 'gok' ? MOON.gok : MOON.yolculuk;
+  const moonDir = moonOf(view).clone();
+  const u = createUniforms();
+  const glow = glowTexture();
+  const scene = new THREE.Scene();
+  camera.layers.enable(DETAIL_LAYER);
+
+  const sky = createSky(u, moonMap, glow);
+  const land = createLand(u, grassMap, small ? 0.6 : 1);
+  const water = createWater(u, waterMap, small ? 384 : 768);
+  const { house, glassMat, lamps, wood } = createHouse(u);
+  house.position.set(HOUSE_AT.x, 1.42, HOUSE_AT.z);
+  house.rotation.y = -0.42;
+  const { dock, lamp, light: dockLight, boat } = createDock(u, wood, glow);
+  dock.position.set(5.4, 0, -12.2);
+  dock.rotation.y = -0.3;
+  const spruces = createTrees(
+    u,
+    spruce,
+    { bark, leaf: needle },
+    spruceSpots(small ? 9 : 24),
+    'ladin',
+  );
+  const oaks = createTrees(
+    u,
+    oak,
+    { bark, leaf },
+    [{ x: 4.3, z: -25, s: 11.5, r: 2.2 }],
+    'mese',
+  );
+  const forest = createForest(u, atlas, small ? 1500 : 3800);
+  const grass = createGrass(u, small ? 11000 : 40000);
+  const flowers = createFlowers(u, small ? 180 : 420);
+  const air = createAir(u, small ? 500 : 1500);
+  const mist = createMist(u, glow);
+  scene.add(
+    createMosque(glow),
+    sky.group,
+    land,
+    water,
+    house,
+    dock,
+    spruces,
+    oaks,
+    forest,
+  );
+  scene.add(grass.mesh, flowers, air.group, mist.group);
+
+  const key = new THREE.DirectionalLight(0xffffff, 1);
+  key.castShadow = true;
+  key.shadow.mapSize.setScalar(small ? 1024 : 2048);
+  Object.assign(key.shadow.camera, {
+    left: -30,
+    right: 30,
+    top: 30,
+    bottom: -30,
+    near: 1,
+    far: 140,
+  });
+  key.shadow.bias = -0.0006;
+  key.shadow.normalBias = 0.05;
+  key.target.position.set(12, 0, -16);
+  const fill = new THREE.DirectionalLight(0xffffff, 1);
+  fill.position.set(-14, 12, 26);
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x20241c, 1);
+  scene.add(key, key.target, fill, hemi);
+
+  // Hayallerin ışıkları
+  const lightGroup = new THREE.Group();
+  scene.add(lightGroup);
+  type Orb = {
+    id: string;
+    x: number;
+    y: number;
+    seed: number;
+    born: number;
+    node: THREE.Group;
+  };
+  let orbs: Orb[] = [];
+  const core = new THREE.SphereGeometry(0.16, 16, 12);
+  const makeOrb = (bright: boolean) => {
+    const g = new THREE.Group();
+    const tint = bright ? new THREE.Color(1, 0.6, 0.16) : new THREE.Color(1, 0.86, 0.6);
+    const halo = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: glow,
+        color: tint,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+    );
+    halo.scale.setScalar(bright ? 5 : 4.4);
+    const ball = new THREE.Mesh(
+      core,
+      new THREE.MeshBasicMaterial({ color: tint.clone().multiplyScalar(6) }),
+    );
+    g.add(halo, ball);
+    return g;
+  };
+  const flyLight = new THREE.PointLight(0xffb45e, 0, 18, 1.8);
+  scene.add(flyLight);
+
+  // ─── Işık ve mevsim durumu ─
+  const now = {
+    look: { ...LOOKS[opts.hour] },
+    season: [...SEASON_ON[opts.season]] as number[],
+    phase: opts.phase,
+    sun: new THREE.Vector3(),
+  };
+  const clone = (h: Hour) => {
+    const l = LOOKS[h];
+    return {
+      ...l,
+      zenith: l.zenith.clone(),
+      horizon: l.horizon.clone(),
+      fog: l.fog.clone(),
+      key: l.key.clone(),
+      ambient: l.ambient.clone(),
+    };
+  };
+  now.look = clone(opts.hour);
+  now.sun.copy(now.look.sun ?? moonDir);
+  const goal = { hour: opts.hour, season: opts.season, phase: opts.phase, speed: 1e6 };
+
+  const COLORS = ['zenith', 'horizon', 'fog', 'key', 'ambient'] as const;
+  const NUMBERS = ['stars', 'lamp', 'glow', 'moon', 'cloud'] as const;
+  let shadowFrom = new THREE.Vector3();
+
+  const settle = (dt: number) => {
+    const k = 1 - Math.exp(-dt * goal.speed);
+    const target = LOOKS[goal.hour];
+    for (const c of COLORS) now.look[c].lerp(target[c], k);
+    for (const n of NUMBERS) now.look[n] = lerp(now.look[n], target[n], k);
+    now.sun.lerp(target.sun ?? moonDir, k).normalize();
+    SEASON_ON[goal.season].forEach((v, i) => (now.season[i] = lerp(now.season[i], v, k)));
+    now.phase = lerp(now.phase, goal.phase, k);
+    moonDir.lerp(moonOf(view), k).normalize();
+
+    const l = now.look;
+    u.uZenith.value.copy(l.zenith);
+    u.uHorizon.value.copy(l.horizon);
+    u.uFog.value.copy(l.fog);
+    // Hilalde gece biraz daha karanlık olur
+    const lit = lerp(
+      1,
+      0.72 + 0.28 * ((1 - Math.cos(now.phase * Math.PI * 2)) / 2),
+      l.moon,
+    );
+    u.uKey.value.copy(l.key).multiplyScalar(lit);
+    u.uAmbient.value.copy(l.ambient);
+    u.uStars.value = l.stars;
+    u.uGlow.value = l.glow;
+    u.uCloud.value = l.cloud;
+    u.uKeyDir.value.copy(now.sun);
+    [u.uSnow.value, u.uSpring.value, air.own.uSummer.value, u.uAutumn.value] = now.season;
+
+    const strength = Math.max(u.uKey.value.r, u.uKey.value.g, u.uKey.value.b);
+    key.color.copy(u.uKey.value).multiplyScalar(1 / strength);
+    key.intensity = strength;
+    key.position.copy(now.sun).multiplyScalar(70);
+    key.position.y = Math.max(key.position.y, 13);
+    key.position.add(key.target.position);
+    fill.color.copy(l.ambient);
+    fill.intensity = lerp(0.85, 0.42, l.stars);
+    hemi.color.copy(l.ambient);
+    hemi.intensity = lerp(1.25, 0.62, l.stars);
+    glassMat.emissiveIntensity = 0.2 + l.lamp * 1.15;
+    if (shadowFrom.distanceToSquared(key.position) > 0.5) {
+      shadowFrom.copy(key.position);
+      renderer.shadowMap.needsUpdate = true;
+    }
+    sky.setMoon(moonDir, now.phase, l.moon);
+    flowers.visible = u.uSpring.value > 0.02;
+    air.update();
+  };
+
+  // ─── Kamera ─
+  let progress = 0;
+  let shown = 0;
+  let rippleAt = 0;
+  const mouse = new THREE.Vector2();
+  const mouseGoal = new THREE.Vector2();
+  const at = new THREE.Vector3();
+  const to = new THREE.Vector3();
+  const trip = {
+    at: new THREE.Vector3(),
+    to: new THREE.Vector3(),
+    fov: 43,
+    t: 1,
+    dur: 1,
+  };
+  const pose = { at: new THREE.Vector3(), to: new THREE.Vector3(), fov: 43 };
+  const frameCamera = (time: number) => {
+    const shots = (camera.aspect < 0.95 ? TALL : WIDE)[view];
+    let i = 0;
+    while (i < shots.length - 2 && shown > shots[i + 1].p) i++;
+    const a = shots[i];
+    const b = shots[Math.min(i + 1, shots.length - 1)];
+    const t = a === b ? 0 : smooth(a.p, b.p, shown);
+    at.fromArray(a.at).lerp(new THREE.Vector3(...b.at), t);
+    to.fromArray(a.to).lerp(new THREE.Vector3(...b.to), t);
+    let fov = lerp(a.fov, b.fov, t);
+    // Sayfa değişince kamera eski yerinden yenisine süzülür
+    if (trip.t < 1) {
+      const e = smooth(0, 1, trip.t);
+      at.lerpVectors(trip.at, at, e);
+      at.y += Math.sin(e * Math.PI) * 1.1;
+      to.lerpVectors(trip.to, to, e);
+      fov = lerp(trip.fov, fov, e);
+    }
+    pose.at.copy(at);
+    pose.to.copy(to);
+    pose.fov = fov;
+    // Elde tutulan kameranın nefesi ve imlece göre kayma
+    at.x += mouse.x * 0.85 + Math.sin(time * 0.23) * 0.12;
+    at.y += -mouse.y * 0.28 + Math.sin(time * 0.31) * 0.04;
+    to.x += mouse.x * 0.5;
+    to.y += -mouse.y * 0.5;
+    camera.position.copy(at);
+    camera.lookAt(to);
+    if (Math.abs(camera.fov - fov) > 0.01) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
+    camera.updateMatrixWorld();
+  };
+
+  const ray = new THREE.Vector3();
+  const spotAt = (x: number, y: number, dist: number, out: THREE.Vector3) => {
+    ray
+      .set(x * 2 - 1, 1 - y * 2, 0.5)
+      .unproject(camera)
+      .sub(camera.position)
+      .normalize();
+    return out.copy(camera.position).addScaledVector(ray, dist);
+  };
+
+  // ─── Pencereden göğe ─
+  let flight: null | {
+    node: THREE.Group;
+    from: THREE.Vector3;
+    x: number;
+    y: number;
+    start: number;
+    dur: number;
+    done: () => void;
+  } = null;
+  let released: { node: THREE.Group; x: number; y: number }[] = [];
+
+  // ─── Döngü ─
+  const target = new THREE.WebGLRenderTarget(4, 4, {
+    type: THREE.HalfFloatType,
+    samples: 4,
+  });
+  const composer = small ? null : new EffectComposer(renderer, target);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.34, 0.75, 0.92);
+  if (composer) {
+    composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(bloom);
+    composer.addPass(new OutputPass());
+  }
+  let ratio = Math.min(window.devicePixelRatio || 1, small ? 1.75 : 1.5);
+  const resize = () => {
+    const w = canvas.clientWidth || 1;
+    const h = canvas.clientHeight || 1;
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(w, h, false);
+    composer?.setPixelRatio(ratio);
+    composer?.setSize(w, h);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    (sky.stars.material as THREE.ShaderMaterial).uniforms.uScale.value = ratio;
+    air.own.uScale.value = (h / 850) * ratio * 1.9;
+  };
+
+  const tmp = new THREE.Vector3();
+  let clock = 0;
+  const update = (dt: number) => {
+    clock += dt;
+    u.uTime.value = clock;
+    settle(dt);
+    shown = lerp(shown, progress, 1 - Math.exp(-dt * 5));
+    mouse.lerp(mouseGoal, 1 - Math.exp(-dt * 2.4));
+    trip.t = Math.min(1, trip.t + dt / trip.dur);
+    frameCamera(clock);
+    sky.tick(clock);
+    sky.turn(clock * 0.0009 + shown * 1.1);
+    mist.tick(clock);
+
+    const flick = 1 + Math.sin(clock * 9.1) * 0.05 + Math.sin(clock * 23.7) * 0.04;
+    for (const l of lamps)
+      l.intensity = l.userData.base * now.look.lamp * (0.97 + (flick - 1) * 0.4);
+    dockLight.intensity = 16 * now.look.lamp * flick;
+    lamp.rotation.z = Math.sin(clock * 0.9) * 0.05;
+    boat.position.y = Math.sin(clock * 0.8) * 0.035 - 0.02;
+    boat.rotation.z = Math.sin(clock * 0.63) * 0.035;
+    boat.rotation.x = Math.sin(clock * 0.47 + 1) * 0.018;
+    lamp.getWorldPosition(grass.lampAt.value);
+    grass.lampOn.value = now.look.lamp;
+
+    for (const o of orbs) {
+      const age = Math.max(0, clock - o.born);
+      const rise = 1 - Math.pow(1 - Math.min(age / 2.6, 1), 3);
+      const x = o.x + Math.sin(clock * 0.33 + o.seed) * 0.004;
+      const y = o.y + Math.sin(clock * 0.5 + o.seed * 2) * 0.008 + (1 - rise) * 0.35;
+      spotAt(x, y, 46, o.node.position);
+      o.node.scale.setScalar(rise * (0.94 + 0.06 * Math.sin(clock * 1.7 + o.seed)));
+      api.onLight?.(o.id, x, y);
+    }
+    for (const r of released) {
+      spotAt(r.x, r.y + Math.sin(clock * 0.6) * 0.006, 46, r.node.position);
+    }
+    if (flight) {
+      const t = Math.min((clock - flight.start) / flight.dur, 1);
+      const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      spotAt(flight.x, flight.y, 46, tmp);
+      flight.node.position.lerpVectors(flight.from, tmp, e);
+      // Önce pencereden bahçeye süzülür, sonra salınarak yükselir
+      const sway = Math.sin(t * Math.PI);
+      flight.node.position.x += Math.sin(t * 9) * sway * 0.9;
+      flight.node.position.z += sway * 5;
+      flight.node.scale.setScalar(lerp(0.35, 1.25, e));
+      flyLight.position.copy(flight.node.position);
+      flyLight.intensity = 60 * (1 - e) * Math.min(t * 8, 1);
+      if (t === 1) {
+        released.push({ node: flight.node, x: flight.x, y: flight.y });
+        const { done } = flight;
+        flight = null;
+        flyLight.intensity = 0;
+        done();
+      }
+    }
+  };
+  const draw = () => (composer ? composer.render() : renderer.render(scene, camera));
+
+  let raf = 0;
+  let last = 0;
+  let slow = 0;
+  let frames = 0;
+  const loop = (t: number) => {
+    raf = requestAnimationFrame(loop);
+    // Karenin zaman damgası start() anından eski olabilir; eksi süre renkleri bozar
+    const dt = Math.min(Math.max((t - last) / 1000, 0), 0.1);
+    last = t;
+    update(dt);
+    draw();
+    // Zorlanan cihazda çözünürlüğü kademeli düşür
+    if (++frames > 20) slow = lerp(slow, dt, 0.06);
+    if (slow > 0.03 && ratio > 0.7) {
+      ratio = Math.max(0.7, ratio * 0.8);
+      slow = 0;
+      frames = 0;
+      resize();
+    } else if (slow > 0.085 && frames > 60) {
+      api.onWeak?.();
+    }
+  };
+
+  resize();
+  settle(1);
+  goal.speed = 1.6;
+
+  const api: World = {
+    onLight: null,
+    onWeak: null,
+    setView(next, seconds = 2.8) {
+      for (const r of released) lightGroup.remove(r.node);
+      released = [];
+      if (flight) lightGroup.remove(flight.node);
+      flight = null;
+      flyLight.intensity = 0;
+      progress = 0;
+      if (next === view && shown < 0.01) return;
+      trip.at.copy(pose.at);
+      trip.to.copy(pose.to);
+      trip.fov = pose.fov;
+      trip.dur = Math.max(seconds, 0.001);
+      trip.t = 0;
+      shown = 0;
+      view = next;
+    },
+    set(state, seconds = 1.6) {
+      Object.assign(goal, state);
+      goal.speed = seconds > 0 ? 2.6 / seconds : 1e6;
+    },
+    setPhase(p) {
+      now.phase = goal.phase = p;
+    },
+    setProgress(p) {
+      progress = p;
+    },
+    setLights(list) {
+      const keep = new Map(orbs.map((o) => [o.id, o]));
+      orbs = list.map((l, i) => {
+        const old = keep.get(l.id);
+        keep.delete(l.id);
+        if (old) return Object.assign(old, { x: l.x, y: l.y });
+        const node = makeOrb(!!l.bright);
+        lightGroup.add(node);
+        return {
+          id: l.id,
+          x: l.x,
+          y: l.y,
+          seed: i * 1.7,
+          born: raf ? clock + 0.2 + i * 0.14 : -10,
+          node,
+        };
+      });
+      keep.forEach((o) => lightGroup.remove(o.node));
+    },
+    release(x, y, seconds = 4.6) {
+      const node = makeOrb(true);
+      const from = house.localToWorld(new THREE.Vector3(0, 4.3, 5.1));
+      node.position.copy(from);
+      lightGroup.add(node);
+      return new Promise((done) => {
+        flight = { node, from, x, y, start: clock, dur: seconds, done };
+      });
+    },
+    pointer(x, y) {
+      mouseGoal.set(x, y);
+    },
+    ripple(x, y) {
+      ray
+        .set(x * 2 - 1, 1 - y * 2, 0.5)
+        .unproject(camera)
+        .sub(camera.position)
+        .normalize();
+      if (ray.y > -0.02) return;
+      const d = -camera.position.y / ray.y;
+      const px = camera.position.x + ray.x * d;
+      const pz = camera.position.z + ray.z * d;
+      if (d > 90 || heightAt(px, pz) > 0) return;
+      u.uRipples.value[rippleAt++ % RIPPLES].set(px, pz, clock);
+    },
+    resize,
+    start() {
+      if (raf) return;
+      last = performance.now();
+      raf = requestAnimationFrame(loop);
+    },
+    stop() {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    },
+    still(time = 12) {
+      clock = time - 0.016;
+      shown = progress;
+      goal.speed = 1e6;
+      update(0.016);
+      draw();
+    },
+    dispose() {
+      cancelAnimationFrame(raf);
+      scene.traverse((o) => {
+        const m = o as THREE.Mesh;
+        m.geometry?.dispose();
+        for (const mat of [m.material].flat()) {
+          if (!mat) continue;
+          for (const v of Object.values(mat)) if (v instanceof THREE.Texture) v.dispose();
+          mat.dispose();
+        }
+      });
+      for (const t of [grassMap, waterMap, moonMap, needle, leaf, bark, atlas, glow])
+        t.dispose();
+      (water as unknown as { dispose(): void }).dispose();
+      bloom.dispose();
+      composer?.dispose();
+      target.dispose();
+      renderer.dispose();
+      renderer.forceContextLoss();
+    },
+  };
+  return api;
+}

@@ -1,11 +1,7 @@
 import { useId } from 'react';
 import { moonPath } from '../../lib/moon';
 
-/** Ay yüzeyindeki lekeler; aydınlık yüzle birlikte kırpılır. */
-export const MOON_MARKS =
-  'M-18-20A11 9 0 1 0-17.9-20ZM12-2A14 11 0 1 0 12.1-2ZM-14 18A8 7 0 1 0-13.9 18ZM22-26A6 5 0 1 0 22.1-26ZM8 28A5 4 0 1 0 8.1 28Z';
-
-/** Verilen evredeki ay. Karanlık yüz de belli belirsiz görünür. */
+/** Verilen evredeki ay: gerçek yüzey fotoğrafı, yumuşak gölge sınırı. */
 export default function Moon({
   phase,
   className = '',
@@ -15,8 +11,7 @@ export default function Moon({
   className?: string;
   label?: string;
 }) {
-  const clip = useId();
-  const lit = moonPath(phase, 50);
+  const id = useId();
   return (
     <svg
       viewBox="-52 -52 104 104"
@@ -25,13 +20,27 @@ export default function Moon({
       aria-label={label}
       aria-hidden={label ? undefined : true}
     >
-      <clipPath id={clip}>
-        <path d={lit} />
-      </clipPath>
-      <circle r="50" fill="#1C2A73" />
-      <g clipPath={`url(#${clip})`}>
-        <circle r="50" fill="#FFDF8A" />
-        <path d={MOON_MARKS} fill="#EFC25F" fillOpacity=".7" />
+      <defs>
+        <filter id={`${id}b`} x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="3" />
+        </filter>
+        <clipPath id={`${id}c`}>
+          <circle r="50" />
+        </clipPath>
+        <mask
+          id={`${id}m`}
+          maskUnits="userSpaceOnUse"
+          x="-52"
+          y="-52"
+          width="104"
+          height="104"
+        >
+          <path d={moonPath(phase, 51)} fill="#fff" filter={`url(#${id}b)`} />
+        </mask>
+      </defs>
+      <circle r="50" fill="#121A38" />
+      <g clipPath={`url(#${id}c)`} mask={`url(#${id}m)`}>
+        <image href="/dunya/ay-yuz.webp" x="-50.5" y="-50.5" width="101" height="101" />
       </g>
     </svg>
   );

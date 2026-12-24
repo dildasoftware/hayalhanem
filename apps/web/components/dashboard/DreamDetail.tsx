@@ -14,7 +14,7 @@ import Notice from '../ui/Notice';
 import Envelope from './Envelope';
 import { WAIT_PHASE } from '../../lib/moon';
 import Moon from '../scene/Moon';
-import Stars from '../scene/Stars';
+import World from '../world/World';
 
 type Answer = Exclude<ReminderResponse, 'no_response'>;
 
@@ -122,8 +122,9 @@ export default function DreamDetail({
 
   return (
     <article>
-      <div className="gece relative overflow-hidden bg-gradient-to-b from-gece to-[#2F4FBE] pb-20 pt-28 text-white">
-        <Stars className="opacity-70" />
+      <div className="gece relative overflow-hidden bg-gece pb-20 pt-28 text-white">
+        <World view="mektup" />
+        <div className="absolute inset-0 bg-gece/45" />
         <div className="relative mx-auto max-w-3xl px-5">
           <Link href="/dashboard" className="bag text-xl">
             Göğüne dön

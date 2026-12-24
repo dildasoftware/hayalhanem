@@ -1,10 +1,26 @@
-import { useId } from 'react';
+'use client';
+
+import { useId, useRef, type RefObject } from 'react';
+import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
 
 /** İznik çinisi kuşağı: beyaz sırlı zemin, kobalt, turkuaz ve mercan kırmızısı. */
 export default function CiniBand({ className = '' }: { className?: string }) {
   const id = useId();
+  const band = useRef<SVGSVGElement>(null);
+  const reduced = useReducedMotion();
+  // Karolar, sayfa kaydıkça duvar boyunca yürür
+  const { scrollYProgress } = useScroll({
+    // framer yalnızca konumu okur; SVG de olur
+    target: band as unknown as RefObject<HTMLElement>,
+    offset: ['start end', 'end start'],
+  });
+  const x = useTransform(scrollYProgress, [0, 1], reduced ? [0, 0] : [-168, 168]);
   return (
-    <svg aria-hidden="true" className={`block h-20 w-full md:h-28 ${className}`}>
+    <svg
+      ref={band}
+      aria-hidden="true"
+      className={`block h-20 w-full md:h-28 ${className}`}
+    >
       <defs>
         <pattern id={id} width="112" height="112" patternUnits="userSpaceOnUse">
           <path d="M0 0H112V112H0Z" fill="#F7FAFF" />
@@ -55,7 +71,13 @@ export default function CiniBand({ className = '' }: { className?: string }) {
         width="100%"
         height="100%"
       >
-        <rect x="-2240" width="4592" height="112" fill={`url(#${id})`} />
+        <motion.rect
+          style={{ x }}
+          x="-2240"
+          width="4592"
+          height="112"
+          fill={`url(#${id})`}
+        />
       </svg>
     </svg>
   );
