@@ -36,6 +36,9 @@ import { initRenewalCron, stopRenewalCron } from './services/cron/renewalCron';
 
 const app = express();
 
+// Proxy arkasında req.ip gerçek ziyaretçi IP'si olsun (rate limiter buna dayanır)
+app.set('trust proxy', env.TRUST_PROXY);
+
 // ─── Global Middleware ────────────────────────────────────────────────────────
 
 // Güvenlik başlıkları (helmet varsayılanları + CSP frontend'e bırakıldı)

@@ -13,6 +13,7 @@ import { authMiddleware, supabaseAdmin } from '../middleware/auth';
 import { adminGuard } from '../middleware/adminGuard';
 import { CreateInspirationSchema } from '../utils/validators';
 import { logger } from '../utils/logger';
+import { getOrCreateDailyInspiration } from '../services/inspiration/dailyInspiration';
 import type { ApiResponse, Inspiration, DailyInspiration } from '@hayalhanem/shared';
 
 const router = Router();
@@ -30,34 +31,9 @@ router.get(
   '/',
   async (_req: Request, res: Response): Promise<void> => {
     try {
-      const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
+      const daily = await getOrCreateDailyInspiration();
 
-      // Check if today's inspiration already exists
-      const { data: dailyRecord } = await supabaseAdmin
-        .from('daily_inspirations')
-        .select('*, inspiration:inspirations(*)')
-        .eq('date', today)
-        .single();
-
-      if (dailyRecord && dailyRecord.inspiration) {
-        res.status(200).json({
-          success: true,
-          data: dailyRecord as DailyInspiration,
-        } satisfies ApiResponse<DailyInspiration>);
-        return;
-      }
-
-      // No daily inspiration for today — pick one with the lowest used_count
-      const { data: inspiration, error } = await supabaseAdmin
-        .from('inspirations')
-        .select('*')
-        .eq('is_active', true)
-        .order('used_count', { ascending: true })
-        .order('created_at', { ascending: true })
-        .limit(1)
-        .single();
-
-      if (error || !inspiration) {
+      if (!daily) {
         res.status(404).json({
           success: false,
           error: 'Henüz ilham sözü bulunmamaktadır.',
@@ -65,43 +41,9 @@ router.get(
         return;
       }
 
-      // Insert into daily_inspirations
-      const dailyId = uuidv4();
-      const { data: newDaily, error: insertError } = await supabaseAdmin
-        .from('daily_inspirations')
-        .insert({
-          id: dailyId,
-          date: today,
-          inspiration_id: inspiration.id,
-        })
-        .select('*, inspiration:inspirations(*)')
-        .single();
-
-      if (insertError) {
-        logger.error('Failed to create daily inspiration', insertError);
-        // Return the inspiration directly even if daily record fails
-        res.status(200).json({
-          success: true,
-          data: {
-            id: dailyId,
-            date: today,
-            inspiration_id: inspiration.id,
-            inspiration: inspiration as Inspiration,
-            created_at: new Date().toISOString(),
-          } as DailyInspiration,
-        } satisfies ApiResponse<DailyInspiration>);
-        return;
-      }
-
-      // Increment used_count
-      await supabaseAdmin
-        .from('inspirations')
-        .update({ used_count: (inspiration.used_count ?? 0) + 1 })
-        .eq('id', inspiration.id);
-
       res.status(200).json({
         success: true,
-        data: newDaily as DailyInspiration,
+        data: daily,
       } satisfies ApiResponse<DailyInspiration>);
     } catch (err) {
       logger.error('Get daily inspiration error', err);

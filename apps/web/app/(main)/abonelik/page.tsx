@@ -5,7 +5,8 @@ import { motion } from 'framer-motion';
 import { PLAN_PRICING, PLAN_LIMITS, BillingCycle, PlanType } from '@hayalhanem/shared';
 import Button from '../../../components/ui/Button';
 import { useAuth } from '../../../hooks/useAuth';
-import { supabase, isDemoMode } from '../../../lib/supabase';
+import { isDemoMode } from '../../../lib/supabase';
+import { createCheckout } from '../../../lib/api';
 import Modal from '../../../components/ui/Modal';
 
 export default function AbonelikPage() {
@@ -43,28 +44,11 @@ export default function AbonelikPage() {
         return;
       }
 
-      const { data: { session } } = await supabase.auth.getSession();
-      
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/subscribe`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${session?.access_token}`
-        },
-        body: JSON.stringify({
-          plan,
-          billing_cycle: billingCycle,
-        }),
-      });
-
-      const data = await res.json();
-
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Abonelik işlemi başlatılamadı.');
-      }
+      const { data } = await createCheckout(plan, billingCycle);
+      if (!data) throw new Error('Abonelik işlemi başlatılamadı.');
 
       // Show Iyzico checkout form
-      setCheckoutHtml(data.data.checkoutFormContent);
+      setCheckoutHtml(data.checkoutFormContent);
       
       // Iyzico requires appending its script to the document to render correctly
       setTimeout(() => {

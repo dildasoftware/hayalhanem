@@ -15,20 +15,14 @@ interface RateLimitEntry {
   windowStart: number;
 }
 
-/** In-memory store keyed by IP address */
-const store = new Map<string, RateLimitEntry>();
-
-/** Cleanup interval handle — cleans stale entries every 60 s */
-let cleanupInterval: ReturnType<typeof setInterval> | null = null;
-
 /**
- * Starts the periodic cleanup timer (if not already running).
+ * Starts the periodic cleanup timer for a limiter's store.
  * Removes entries whose window has expired.
+ * @param store - the limiter's own store
  * @param windowMs - window duration in milliseconds
  */
-function ensureCleanup(windowMs: number): void {
-  if (cleanupInterval) return;
-  cleanupInterval = setInterval(() => {
+function startCleanup(store: Map<string, RateLimitEntry>, windowMs: number): void {
+  const cleanupInterval = setInterval(() => {
     const now = Date.now();
     for (const [key, entry] of store.entries()) {
       if (now - entry.windowStart > windowMs) {
@@ -72,7 +66,9 @@ export function createRateLimiter(
     message = 'Çok fazla istek gönderildi. Lütfen daha sonra tekrar deneyin.',
   } = options;
 
-  ensureCleanup(windowMs);
+  // Her limiter kendi sayacını tutar; ortak sayaç, normal istekleri giriş denemesi sayıyordu
+  const store = new Map<string, RateLimitEntry>();
+  startCleanup(store, windowMs);
 
   return (req: Request, res: Response, next: NextFunction): void => {
     try {

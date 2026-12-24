@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useAuth } from '../../hooks/useAuth';
 import { supabase } from '../../lib/supabase';
 import Input from '../ui/Input';
 import Button from '../ui/Button';
@@ -26,24 +25,14 @@ export default function LoginForm() {
       });
 
       if (authError) {
-        throw authError;
+        throw new Error(
+          authError.code === 'invalid_credentials'
+            ? 'E-posta veya şifre hatalı.'
+            : 'Giriş yapılamadı. Lütfen tekrar deneyin.',
+        );
       }
 
       if (data.session) {
-        try {
-          const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/auth/login`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, password }),
-          });
-
-          if (!res.ok) {
-            console.warn('API sync might have failed.');
-          }
-        } catch (apiErr) {
-          console.warn('Backend API could not be reached, but continuing in DEMO mode:', apiErr);
-        }
-
         router.push('/dashboard');
         router.refresh();
       }

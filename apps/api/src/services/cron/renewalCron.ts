@@ -6,7 +6,7 @@
  * Düzeltmeler:
  * - ✅ Gün hassasiyeti: Math.floor kullanılıyor (Math.ceil yerine)
  * - ✅ Cron task referansı saklanıyor
- * - ✅ Duplicate email koruması: last_renewal_email_sent alanı ile
+ * - ✅ Aynı gün tekrar gönderim koruması: Resend idempotency anahtarı
  */
 
 import cron, { ScheduledTask } from 'node-cron';
@@ -88,6 +88,7 @@ export async function processRenewalReminders(): Promise<void> {
         await sendRenewalEmail(
           { email: user.email, name: user.name },
           { plan: sub.plan, end_date: sub.end_date },
+          `renewal-${sub.id}-${daysUntilExpiry}`,
         );
 
         sentCount++;

@@ -1,0 +1,41 @@
+const send = jest.fn();
+jest.mock('resend', () => ({ Resend: jest.fn(() => ({ emails: { send } })) }));
+
+import * as mail from '../src/services/mail/mailService';
+
+const user = { email: 'a@example.com', name: 'Ayşe <b>' };
+const dream = { title: 'Gizli $& hayalim', sealedAt: '2026-01-10T09:00:00Z' };
+
+beforeEach(() => send.mockReset().mockResolvedValue({ data: { id: '1' }, error: null }));
+
+const cases: [string, () => Promise<void>][] = [
+  ['karşılama', () => mail.sendWelcomeEmail(user, dream, '2026-02-10T09:00:00Z')],
+  ['1 ay', () => mail.sendReminderEmail(user, dream, 1)],
+  ['3 ay', () => mail.sendReminderEmail(user, dream, 3)],
+  ['6 ay', () => mail.sendReminderEmail(user, dream, 6)],
+  ['12 ay', () => mail.sendReminderEmail(user, dream, 12)],
+  ['gerçekleşti', () => mail.sendFulfilledEmail(user, dream, '2026-06-10T09:00:00Z')],
+];
+
+test.each(cases)('%s: alanlar dolu, başlık yalnızca içeride', async (_name, run) => {
+  await run();
+  const { subject, html } = send.mock.calls[0][0];
+  expect(html).not.toMatch(/\{\{|\}\}/);
+  expect(html).toContain('Gizli $&amp; hayalim');
+  expect(html).toContain('Ayşe &lt;b&gt;');
+  expect(subject).not.toContain('hayalim');
+  const preheader = html.slice(html.indexOf('<!-- Preheader -->'), html.indexOf('<table'));
+  expect(preheader).not.toContain('hayalim');
+});
+
+test('haftalık ve yenileme şablonları da eksiksiz dolar', async () => {
+  await mail.sendWeeklyEmail(user, { text: 't', source: 's' }, { total: 1, fulfilled: 0, ongoing: 1, waiting: 0 });
+  await mail.sendRenewalEmail(user, { plan: 'oak', end_date: '2027-01-01T00:00:00Z' });
+  for (const [payload] of send.mock.calls) expect(payload.html).not.toMatch(/\{\{/);
+  expect(send.mock.calls[1][0].html).toContain('Meşe');
+});
+
+test('Resend hata dönerse sessizce geçilmez', async () => {
+  send.mockResolvedValue({ data: null, error: { name: 'rate_limit_exceeded', message: 'yavaş' } });
+  await expect(mail.sendReminderEmail(user, dream, 1)).rejects.toThrow('yavaş');
+});

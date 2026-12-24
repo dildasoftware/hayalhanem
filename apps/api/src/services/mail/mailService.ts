@@ -1,70 +1,46 @@
 /**
  * @module services/mail/mailService
- * Email service powered by Resend.
- * Provides template loading, variable interpolation, and dedicated
- * send functions for every email the platform dispatches.
+ * Resend üzerinden e-posta gönderimi.
+ *
+ * Sözleşme: her send* fonksiyonu gönderim başarısızsa HATA FIRLATIR.
+ * Çağıran taraf "gönderildi" işaretini ancak fonksiyon hatasız dönerse koymalıdır.
+ *
+ * Mahremiyet: hayal başlığı konu satırına ve önizleme metnine yazılmaz
+ * (kilit ekranı bildirimlerinde görünür); yalnızca e-postanın içinde yer alır.
  */
 
 import { Resend } from 'resend';
 import fs from 'fs';
 import path from 'path';
+import { PLAN_PRICING } from '@hayalhanem/shared';
 import { env } from '../../config/env';
 import { logger } from '../../utils/logger';
-
-// ─── Resend Client ────────────────────────────────────────────────
+import { formatDateTr, formatDurationTr } from '../../utils/date';
 
 const resend = new Resend(env.RESEND_API_KEY);
 
-/** Directory containing HTML email templates */
+/** Geliştirmede src/services/mail/templates, build sonrası dist/templates */
 const TEMPLATES_DIR = path.resolve(__dirname, 'templates');
 
-// ─── Template Helpers ─────────────────────────────────────────────
+// ─── Şablonlar ────────────────────────────────────────────────────
 
-/**
- * Loads an HTML email template from the templates directory.
- * Returns a fallback inline template if the file does not exist.
- * @param name - template file name (without extension)
- * @returns raw HTML string
- */
-export function loadTemplate(name: string): string {
-  try {
-    const filePath = path.join(TEMPLATES_DIR, `${name}.html`);
-    if (fs.existsSync(filePath)) {
-      return fs.readFileSync(filePath, 'utf-8');
-    }
-    logger.debug(`Template file not found: ${filePath}, using fallback`);
-    return getFallbackTemplate(name);
-  } catch (err) {
-    logger.error(`Failed to load template: ${name}`, err);
-    return getFallbackTemplate(name);
-  }
-}
+export type TemplateName =
+  | 'mail_welcome'
+  | 'mail_reminder_1m'
+  | 'mail_reminder_3m'
+  | 'mail_reminder_6m'
+  | 'mail_reminder_1y'
+  | 'mail_fulfilled'
+  | 'mail_weekly'
+  | 'mail_renewal';
 
-/**
- * Replaces `{{variable}}` placeholders in an HTML string with the
- * provided key-value pairs. All values are HTML-escaped.
- * @param html - HTML template string
- * @param vars - key-value map of variables to interpolate
- * @returns rendered HTML string
- */
-export function renderTemplate(
-  html: string,
-  vars: Record<string, string>,
-): string {
-  let rendered = html;
-  for (const [key, value] of Object.entries(vars)) {
-    const safeValue = escapeHtml(value);
-    const pattern = new RegExp(`\\{\\{${key}\\}\\}`, 'g');
-    rendered = rendered.replace(pattern, safeValue);
-  }
-  return rendered;
-}
+const REMINDER_TEMPLATES: Record<number, TemplateName> = {
+  1: 'mail_reminder_1m',
+  3: 'mail_reminder_3m',
+  6: 'mail_reminder_6m',
+  12: 'mail_reminder_1y',
+};
 
-/**
- * Escapes HTML special characters to prevent injection.
- * @param text - raw text
- * @returns HTML-safe string
- */
 function escapeHtml(text: string): string {
   return text
     .replace(/&/g, '&amp;')
@@ -74,287 +50,164 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#039;');
 }
 
-// ─── Email Senders ────────────────────────────────────────────────
+/**
+ * Şablondaki {{degisken}} alanlarını HTML-escape ederek doldurur.
+ * Karşılığı olmayan alan kalırsa hata fırlatır; kullanıcıya "{{name}}" yazan mail gitmez.
+ */
+export function renderTemplate(
+  name: TemplateName,
+  vars: Record<string, string>,
+): string {
+  const html = fs.readFileSync(path.join(TEMPLATES_DIR, `${name}.html`), 'utf-8');
+  return html.replace(/\{\{(\w+)\}\}/g, (_match, key: string) => {
+    const value = vars[key];
+    if (value === undefined) {
+      throw new Error(`E-posta şablonu ${name}: "${key}" değişkeni eksik`);
+    }
+    return escapeHtml(value);
+  });
+}
 
-/** Minimal user info needed for emails */
+// ─── Gönderim ─────────────────────────────────────────────────────
+
+/**
+ * Tek gönderim noktası. Resend SDK'sı hata fırlatmaz, { error } döner; burada hataya çevrilir.
+ * @param idempotencyKey - aynı anahtarla 24 saat içindeki ikinci gönderimi Resend yok sayar
+ */
+async function deliver(
+  to: string,
+  subject: string,
+  html: string,
+  idempotencyKey?: string,
+): Promise<void> {
+  const { data, error } = await resend.emails.send(
+    {
+      from: `${env.RESEND_FROM_NAME} <${env.RESEND_FROM_EMAIL}>`,
+      to: [to],
+      subject,
+      html,
+    },
+    idempotencyKey ? { idempotencyKey } : undefined,
+  );
+
+  if (error) {
+    throw new Error(`E-posta gönderilemedi (${error.name}): ${error.message}`);
+  }
+  logger.info('Email sent', { subject, resendId: data?.id });
+}
+
+const url = (pathname: string): string => new URL(pathname, env.APP_URL).toString();
+const date = (value: string | Date): string => formatDateTr(value, env.CRON_TIMEZONE);
+
 interface EmailUser {
   email: string;
   name: string;
 }
 
-/** Minimal dream info needed for emails */
 interface EmailDream {
   title: string;
-  category: string;
+  /** Mühürlenme tarihi (dreams.created_at) */
+  sealedAt: string;
 }
 
-/**
- * Sends a welcome email to a newly registered user.
- * @param user  - recipient user info
- * @param dream - the user's first dream (optional context)
- */
+/** Hayal mühürlendiğinde gönderilen karşılama e-postası. */
 export async function sendWelcomeEmail(
   user: EmailUser,
-  dream?: EmailDream,
+  dream: EmailDream,
+  firstReminderAt: string,
 ): Promise<void> {
-  try {
-    const html = loadTemplate('welcome');
-    const rendered = renderTemplate(html, {
-      name: user.name,
-      dreamTitle: dream?.title ?? '',
-      appUrl: env.APP_URL,
-    });
-
-    await resend.emails.send({
-      from: `${env.RESEND_FROM_NAME} <${env.RESEND_FROM_EMAIL}>`,
-      to: [user.email],
-      subject: 'HayalHanem\'e Hoş Geldiniz! 🌟',
-      html: rendered,
-    });
-
-    logger.info('Welcome email sent', { email: user.email });
-  } catch (err) {
-    logger.error('Failed to send welcome email', err);
-  }
+  const html = renderTemplate('mail_welcome', {
+    name: user.name,
+    email: user.email,
+    dreamTitle: dream.title,
+    sealDate: date(dream.sealedAt),
+    reminderDate: date(firstReminderAt),
+    dashboardUrl: url('/dashboard'),
+  });
+  await deliver(user.email, 'Hayalin mühürlendi ✨', html);
 }
 
-/**
- * Sends a reminder email for a specific dream at a given month number.
- * @param user        - recipient user info
- * @param dream       - the dream being reminded
- * @param monthNumber - which month reminder this is (1, 3, 6, 12, etc.)
- */
+/** 1, 3, 6 veya 12. ay hatırlatması. */
 export async function sendReminderEmail(
   user: EmailUser,
   dream: EmailDream,
   monthNumber: number,
+  idempotencyKey?: string,
 ): Promise<void> {
-  try {
-    const html = loadTemplate('reminder');
-    const rendered = renderTemplate(html, {
-      name: user.name,
-      dreamTitle: dream.title,
-      dreamCategory: dream.category,
-      monthNumber: String(monthNumber),
-      appUrl: env.APP_URL,
-    });
-
-    await resend.emails.send({
-      from: `${env.RESEND_FROM_NAME} <${env.RESEND_FROM_EMAIL}>`,
-      to: [user.email],
-      subject: `Hayaliniz "${dream.title}" — ${monthNumber}. ay hatırlatması 🔔`,
-      html: rendered,
-    });
-
-    logger.info('Reminder email sent', {
-      email: user.email,
-      dreamTitle: dream.title,
-      monthNumber,
-    });
-  } catch (err) {
-    logger.error('Failed to send reminder email', err);
+  const template = REMINDER_TEMPLATES[monthNumber];
+  if (!template) {
+    throw new Error(`${monthNumber}. ay için hatırlatma şablonu yok`);
   }
+
+  const html = renderTemplate(template, {
+    name: user.name,
+    email: user.email,
+    dreamTitle: dream.title,
+    sealDate: date(dream.sealedAt),
+    anniversaryDate: date(new Date()),
+    dreamUrl: url('/dashboard'),
+  });
+  const period = monthNumber === 12 ? '1 yıl' : `${monthNumber} ay`;
+  await deliver(
+    user.email,
+    `Mühürlediğin hayalin üzerinden ${period} geçti 🌙`,
+    html,
+    idempotencyKey,
+  );
 }
 
-/**
- * Sends a celebration email when a dream is marked as fulfilled.
- * @param user  - recipient user info
- * @param dream - the fulfilled dream
- */
+/** Hayal gerçekleştiğinde gönderilen kutlama e-postası. */
 export async function sendFulfilledEmail(
   user: EmailUser,
   dream: EmailDream,
+  fulfilledAt: string,
 ): Promise<void> {
-  try {
-    const html = loadTemplate('fulfilled');
-    const rendered = renderTemplate(html, {
-      name: user.name,
-      dreamTitle: dream.title,
-      dreamCategory: dream.category,
-      appUrl: env.APP_URL,
-    });
-
-    await resend.emails.send({
-      from: `${env.RESEND_FROM_NAME} <${env.RESEND_FROM_EMAIL}>`,
-      to: [user.email],
-      subject: `Tebrikler! "${dream.title}" hayaliniz gerçekleşti! 🎉`,
-      html: rendered,
-    });
-
-    logger.info('Fulfilled email sent', {
-      email: user.email,
-      dreamTitle: dream.title,
-    });
-  } catch (err) {
-    logger.error('Failed to send fulfilled email', err);
-  }
+  const html = renderTemplate('mail_fulfilled', {
+    name: user.name,
+    email: user.email,
+    dreamTitle: dream.title,
+    sealDate: date(dream.sealedAt),
+    fulfilledDate: date(fulfilledAt),
+    duration: formatDurationTr(dream.sealedAt, fulfilledAt),
+    newDreamUrl: url('/hayal-yaz'),
+  });
+  await deliver(user.email, 'Maşallah, hayalin gerçekleşti! 🌟', html);
 }
 
-/**
- * Sends a weekly summary email with inspirations and dream progress.
- * @param user          - recipient user info
- * @param inspirations  - array of inspiration texts for the week
- * @param dreamSummary  - summary text about dream progress
- */
+/** Haftalık Cuma özeti (cron'u henüz yok). */
 export async function sendWeeklyEmail(
   user: EmailUser,
-  inspirations: string[],
-  dreamSummary: string,
+  inspiration: { text: string; source: string },
+  counts: { total: number; fulfilled: number; ongoing: number; waiting: number },
 ): Promise<void> {
-  try {
-    const html = loadTemplate('weekly');
-    const inspirationListHtml = inspirations
-      .map((t) => `<li style="margin-bottom:8px;">${escapeHtml(t)}</li>`)
-      .join('');
-
-    const rendered = renderTemplate(html, {
-      name: user.name,
-      inspirationList: inspirationListHtml,
-      dreamSummary,
-      appUrl: env.APP_URL,
-    });
-
-    await resend.emails.send({
-      from: `${env.RESEND_FROM_NAME} <${env.RESEND_FROM_EMAIL}>`,
-      to: [user.email],
-      subject: 'Haftalık İlham ve Hayal Özetiniz 📬',
-      html: rendered,
-    });
-
-    logger.info('Weekly email sent', { email: user.email });
-  } catch (err) {
-    logger.error('Failed to send weekly email', err);
-  }
+  const html = renderTemplate('mail_weekly', {
+    name: user.name,
+    email: user.email,
+    currentDate: date(new Date()),
+    inspirationText: inspiration.text,
+    inspirationSource: inspiration.source,
+    totalDreams: String(counts.total),
+    fulfilledCount: String(counts.fulfilled),
+    ongoingCount: String(counts.ongoing),
+    waitingCount: String(counts.waiting),
+    newDreamUrl: url('/hayal-yaz'),
+  });
+  await deliver(user.email, 'Cuma ilham özetin hazır 📖', html);
 }
 
-/**
- * Sends a subscription renewal reminder email.
- * @param user         - recipient user info
- * @param subscription - subscription details
- */
+/** Abonelik bitişi yaklaşırken gönderilen hatırlatma. */
 export async function sendRenewalEmail(
   user: EmailUser,
-  subscription: { plan: string; end_date: string },
+  subscription: { plan: 'flower' | 'oak'; end_date: string },
+  idempotencyKey?: string,
 ): Promise<void> {
-  try {
-    const html = loadTemplate('renewal');
-    const endDate = new Date(subscription.end_date).toLocaleDateString('tr-TR', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-    });
-
-    const rendered = renderTemplate(html, {
-      name: user.name,
-      plan: subscription.plan,
-      endDate,
-      appUrl: env.APP_URL,
-    });
-
-    await resend.emails.send({
-      from: `${env.RESEND_FROM_NAME} <${env.RESEND_FROM_EMAIL}>`,
-      to: [user.email],
-      subject: 'Aboneliğiniz yakında sona eriyor 📋',
-      html: rendered,
-    });
-
-    logger.info('Renewal email sent', {
-      email: user.email,
-      plan: subscription.plan,
-      endDate,
-    });
-  } catch (err) {
-    logger.error('Failed to send renewal email', err);
-  }
-}
-
-// ─── Fallback Templates ──────────────────────────────────────────
-
-/**
- * Returns a minimal inline HTML template as a fallback when the
- * file-based template cannot be found.
- * @param name - template name
- * @returns HTML string
- */
-function getFallbackTemplate(name: string): string {
-  const wrapper = (title: string, body: string): string => `
-<!DOCTYPE html>
-<html lang="tr">
-<head><meta charset="UTF-8"><title>${title}</title></head>
-<body style="font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background:#f7f3ee;padding:40px 20px;">
-  <div style="max-width:600px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.08);">
-    <div style="background:linear-gradient(135deg,#1a5c3a,#2d8659);padding:32px;text-align:center;">
-      <h1 style="color:#fff;margin:0;font-size:24px;">🌙 HayalHanem</h1>
-    </div>
-    <div style="padding:32px;">
-      ${body}
-    </div>
-    <div style="padding:20px 32px;background:#f7f3ee;text-align:center;color:#888;font-size:12px;">
-      <p>HayalHanem — Hayallerinizi Emanet Edin</p>
-      <p><a href="{{appUrl}}" style="color:#1a5c3a;">Uygulamaya Git</a></p>
-    </div>
-  </div>
-</body>
-</html>`;
-
-  switch (name) {
-    case 'welcome':
-      return wrapper(
-        'Hoş Geldiniz',
-        `<h2 style="color:#1a5c3a;">Merhaba {{name}},</h2>
-         <p>HayalHanem ailesine hoş geldiniz! 🌟</p>
-         <p>Artık hayallerinizi güvenle kaydedebilir ve düzenli hatırlatmalar alabilirsiniz.</p>
-         <p>Bismillah, haydi başlayalım!</p>
-         <a href="{{appUrl}}/dashboard" style="display:inline-block;background:#1a5c3a;color:#fff;padding:14px 28px;border-radius:8px;text-decoration:none;font-weight:600;margin-top:16px;">Hayallerimi Yönet</a>`,
-      );
-
-    case 'reminder':
-      return wrapper(
-        'Hayal Hatırlatması',
-        `<h2 style="color:#1a5c3a;">Merhaba {{name}},</h2>
-         <p>Hayaliniz <strong>"{{dreamTitle}}"</strong> üzerinden <strong>{{monthNumber}} ay</strong> geçti.</p>
-         <p>Bu hayalinize ne kadar yaklaştınız? Durumunuzu güncellemek için aşağıdaki butona tıklayın.</p>
-         <a href="{{appUrl}}/dashboard" style="display:inline-block;background:#1a5c3a;color:#fff;padding:14px 28px;border-radius:8px;text-decoration:none;font-weight:600;margin-top:16px;">Durumu Güncelle</a>
-         <p style="margin-top:24px;color:#666;font-size:14px;">Kategori: {{dreamCategory}}</p>`,
-      );
-
-    case 'fulfilled':
-      return wrapper(
-        'Hayaliniz Gerçekleşti!',
-        `<h2 style="color:#1a5c3a;">Tebrikler {{name}}! 🎉</h2>
-         <p>Hayaliniz <strong>"{{dreamTitle}}"</strong> gerçekleşti!</p>
-         <p>Allah hayırlı eylesin. Bu muhteşem bir başarı!</p>
-         <p style="background:#f0f7f4;padding:16px;border-radius:8px;border-left:4px solid #1a5c3a;margin:20px 0;">
-           "Şüphesiz Allah, güzel davrananların ecrini zayi etmez." (Hûd 11:115)
-         </p>
-         <a href="{{appUrl}}/dashboard" style="display:inline-block;background:#1a5c3a;color:#fff;padding:14px 28px;border-radius:8px;text-decoration:none;font-weight:600;">Yeni Bir Hayal Ekle</a>`,
-      );
-
-    case 'weekly':
-      return wrapper(
-        'Haftalık Özet',
-        `<h2 style="color:#1a5c3a;">Merhaba {{name}},</h2>
-         <p>İşte bu haftanın ilham sözleri:</p>
-         <ul style="padding-left:20px;line-height:1.8;">{{inspirationList}}</ul>
-         <hr style="border:none;border-top:1px solid #e5e5e5;margin:24px 0;">
-         <h3 style="color:#1a5c3a;">Hayal Özetiniz</h3>
-         <p>{{dreamSummary}}</p>
-         <a href="{{appUrl}}/dashboard" style="display:inline-block;background:#1a5c3a;color:#fff;padding:14px 28px;border-radius:8px;text-decoration:none;font-weight:600;margin-top:16px;">Detayları Gör</a>`,
-      );
-
-    case 'renewal':
-      return wrapper(
-        'Abonelik Yenileme',
-        `<h2 style="color:#1a5c3a;">Merhaba {{name}},</h2>
-         <p><strong>{{plan}}</strong> aboneliğiniz <strong>{{endDate}}</strong> tarihinde sona erecektir.</p>
-         <p>Kesintisiz hizmet almaya devam etmek için aboneliğinizi yenileyin.</p>
-         <a href="{{appUrl}}/settings/subscription" style="display:inline-block;background:#1a5c3a;color:#fff;padding:14px 28px;border-radius:8px;text-decoration:none;font-weight:600;margin-top:16px;">Aboneliği Yenile</a>`,
-      );
-
-    default:
-      return wrapper(
-        'HayalHanem',
-        `<h2 style="color:#1a5c3a;">Merhaba {{name}},</h2><p>HayalHanem'den bir bildirim.</p>`,
-      );
-  }
+  const html = renderTemplate('mail_renewal', {
+    name: user.name,
+    email: user.email,
+    planName: PLAN_PRICING[subscription.plan].nameTr,
+    expiryDate: date(subscription.end_date),
+    renewUrl: url('/abonelik'),
+    plansUrl: url('/abonelik'),
+  });
+  await deliver(user.email, 'Aboneliğin yakında sona eriyor ⏰', html, idempotencyKey);
 }

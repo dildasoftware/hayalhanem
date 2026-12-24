@@ -3,11 +3,6 @@
  * Bekleyen hayal hatırlatmalarını işleyen günlük cron job.
  * Her gün 09:00 İstanbul saatinde çalışır.
  *
- * Düzeltmeler:
- * - N+1 query sorunu çözüldü: hatırlatmalar JOIN ile çekiliyor
- * - Cron task referansı saklanıyor (graceful shutdown için)
- * - Atomic used_count güncellemesi
- *
  * İşlem akışı:
  * 1. Vadesi geçmiş bekleyen hatırlatmaları çek (JOIN ile dream + user)
  * 2. Hatırlatma emaili gönder
@@ -24,6 +19,17 @@ import { env } from '../../config/env';
 /** Cron task referansı — graceful shutdown'da durdurmak için */
 let reminderTask: ScheduledTask | null = null;
 
+const BATCH_SIZE = 200;
+
+/** Hatırlatmayı gönderildi olarak işaretler; yazılamazsa hata fırlatır. */
+async function markSent(reminderId: string, sentAt: string): Promise<void> {
+  const { error } = await supabaseAdmin
+    .from('reminders')
+    .update({ sent_at: sentAt })
+    .eq('id', reminderId);
+  if (error) throw new Error(`sent_at yazılamadı: ${error.message}`);
+}
+
 /**
  * Vadesi geçmiş tüm bekleyen hatırlatmaları işler.
  * Doğrudan test için de çağrılabilir.
@@ -34,18 +40,24 @@ export async function processReminders(): Promise<void> {
 
   try {
     const now = new Date().toISOString();
+    let sentCount = 0;
+    let failedCount = 0;
 
-    // ✅ DÜZELTİLDİ: N+1 → tek sorguda reminders + dreams + users JOIN
-    const { data: pendingReminders, error } = await supabaseAdmin
-      .from('reminders')
-      .select(`
+    // Bekleyenler bitene kadar parti parti işle. Başarısız olanlar sent_at'siz kalır
+    // ve sıranın başında durur; aynı turda tekrar denememek için onları atlarız.
+    for (;;) {
+      // Tek sorguda reminders + dreams + users JOIN
+      const { data: pendingReminders, error } = await supabaseAdmin
+        .from('reminders')
+        .select(
+          `
         id,
         dream_id,
         month_number,
         dreams (
           id,
           title,
-          category,
+          created_at,
           status,
           reminded_count,
           users (
@@ -54,91 +66,84 @@ export async function processReminders(): Promise<void> {
             name
           )
         )
-      `)
-      .lte('scheduled_at', now)
-      .is('sent_at', null)
-      .order('scheduled_at', { ascending: true })
-      .limit(200);
+      `,
+        )
+        .lte('scheduled_at', now)
+        .is('sent_at', null)
+        .order('scheduled_at', { ascending: true })
+        .order('id', { ascending: true })
+        .range(failedCount, failedCount + BATCH_SIZE - 1);
 
-    if (error) {
-      logger.error('Failed to query pending reminders', error);
-      return;
-    }
-
-    if (!pendingReminders || pendingReminders.length === 0) {
-      logger.info('No pending reminders found');
-      return;
-    }
-
-    logger.info(`Found ${pendingReminders.length} pending reminders`);
-
-    let sentCount = 0;
-    let failedCount = 0;
-    const sentAt = new Date().toISOString();
-
-    for (const reminder of pendingReminders) {
-      try {
-        const dream = reminder.dreams as any;
-
-        // Hayal yoksa veya aktif değilse, hatırlatmayı gönderildi say (atla)
-        if (!dream || dream.status !== 'active') {
-          await supabaseAdmin
-            .from('reminders')
-            .update({ sent_at: sentAt })
-            .eq('id', reminder.id);
-          continue;
-        }
-
-        const user = dream.users as any;
-
-        if (!user) {
-          logger.warn('User not found for reminder', { reminderId: reminder.id });
-          continue;
-        }
-
-        // Hatırlatma emaili gönder
-        await sendReminderEmail(
-          { email: user.email, name: user.name },
-          { title: dream.title, category: dream.category },
-          reminder.month_number,
-        );
-
-        // Hatırlatmayı gönderildi olarak işaretle
-        await supabaseAdmin
-          .from('reminders')
-          .update({ sent_at: sentAt })
-          .eq('id', reminder.id);
-
-        // Dream'in reminded_count'unu artır ve next_remind_at'ini güncelle
-        const newRemindedCount = (dream.reminded_count ?? 0) + 1;
-
-        // Sonraki gönderilmemiş hatırlatmayı bul
-        const { data: nextReminder } = await supabaseAdmin
-          .from('reminders')
-          .select('scheduled_at')
-          .eq('dream_id', dream.id)
-          .is('sent_at', null)
-          .neq('id', reminder.id) // Mevcut hatırlatmayı hariç tut
-          .order('scheduled_at', { ascending: true })
-          .limit(1)
-          .maybeSingle();
-
-        await supabaseAdmin
-          .from('dreams')
-          .update({
-            reminded_count: newRemindedCount,
-            next_remind_at: nextReminder?.scheduled_at ?? null,
-          })
-          .eq('id', dream.id);
-
-        sentCount++;
-      } catch (reminderErr) {
-        failedCount++;
-        logger.error('Failed to process individual reminder', {
-          reminderId: reminder.id,
-          error: reminderErr,
-        });
+      if (error) {
+        logger.error('Failed to query pending reminders', error);
+        break;
       }
+
+      if (!pendingReminders || pendingReminders.length === 0) break;
+
+      logger.info(`Processing ${pendingReminders.length} pending reminders`);
+
+      const sentAt = new Date().toISOString();
+
+      for (const reminder of pendingReminders) {
+        try {
+          const dream = reminder.dreams as any;
+
+          // Hayal yoksa veya aktif değilse, hatırlatmayı gönderildi say (atla)
+          if (!dream || dream.status !== 'active') {
+            await markSent(reminder.id, sentAt);
+            continue;
+          }
+
+          const user = dream.users as any;
+
+          if (!user) {
+            throw new Error('User not found for reminder');
+          }
+
+          // Gönderim başarısızsa hata fırlar, sent_at yazılmaz ve yarın yeniden denenir
+          await sendReminderEmail(
+            { email: user.email, name: user.name },
+            { title: dream.title, sealedAt: dream.created_at },
+            reminder.month_number,
+            `reminder-${reminder.id}`,
+          );
+
+          // Hatırlatmayı gönderildi olarak işaretle
+          await markSent(reminder.id, sentAt);
+          sentCount++;
+
+          // Dream'in reminded_count'unu artır ve next_remind_at'ini güncelle
+          const newRemindedCount = (dream.reminded_count ?? 0) + 1;
+
+          // Sonraki gönderilmemiş hatırlatmayı bul
+          const { data: nextReminder } = await supabaseAdmin
+            .from('reminders')
+            .select('scheduled_at')
+            .eq('dream_id', dream.id)
+            .is('sent_at', null)
+            .neq('id', reminder.id) // Mevcut hatırlatmayı hariç tut
+            .order('scheduled_at', { ascending: true })
+            .limit(1)
+            .maybeSingle();
+
+          await supabaseAdmin
+            .from('dreams')
+            .update({
+              reminded_count: newRemindedCount,
+              next_remind_at: nextReminder?.scheduled_at ?? null,
+            })
+            .eq('id', dream.id);
+        } catch (reminderErr) {
+          failedCount++;
+          logger.error('Failed to process individual reminder', {
+            reminderId: reminder.id,
+            error: reminderErr instanceof Error ? reminderErr.message : reminderErr,
+          });
+        }
+      }
+
+      if (pendingReminders.length < BATCH_SIZE) break;
     }
 
     const elapsed = Date.now() - startTime;

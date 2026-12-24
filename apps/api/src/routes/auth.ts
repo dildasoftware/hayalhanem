@@ -14,7 +14,7 @@
  */
 
 import { Router, Request, Response } from 'express';
-import { supabaseAdmin, authMiddleware } from '../middleware/auth';
+import { supabaseAdmin, createAuthClient, authMiddleware } from '../middleware/auth';
 import { authRateLimiter } from '../middleware/rateLimiter';
 import { RegisterSchema, LoginSchema, UpdateProfileSchema } from '../utils/validators';
 import { logger } from '../utils/logger';
@@ -55,7 +55,7 @@ router.post(
         });
 
       if (authError || !authData.user) {
-        logger.warn('Registration failed', { email, error: authError?.message });
+        logger.warn('Registration failed', { error: authError?.message });
 
         // Supabase duplicate email için 422 döner
         const status = authError?.message?.toLowerCase().includes('already') ? 409 : 400;
@@ -92,7 +92,7 @@ router.post(
         return;
       }
 
-      logger.info('User registered', { userId: authData.user.id, email });
+      logger.info('User registered', { userId: authData.user.id });
 
       res.status(201).json({
         success: true,
@@ -140,10 +140,10 @@ router.post(
       const { email, password } = parsed.data;
 
       const { data, error } =
-        await supabaseAdmin.auth.signInWithPassword({ email, password });
+        await createAuthClient().auth.signInWithPassword({ email, password });
 
       if (error || !data.session) {
-        logger.warn('Login failed', { email, error: error?.message });
+        logger.warn('Login failed', { error: error?.message });
         // Kasıtlı belirsiz mesaj — hangi alanın yanlış olduğunu söyleme
         res.status(401).json({
           success: false,
@@ -192,17 +192,16 @@ router.post(
 /**
  * POST /auth/logout
  * Kullanıcının mevcut oturumunu sonlandırır.
- *
- * Düzeltme: signOut() doğru parametre olan userId ile çağrılıyor.
  */
 router.post(
   '/logout',
   authMiddleware,
   async (req: Request, res: Response): Promise<void> => {
     try {
-      if (req.user) {
-        // ✅ DÜZELTİLDİ: token değil, userId kullanılıyor
-        await supabaseAdmin.auth.admin.signOut(req.user.id);
+      if (req.user && req.accessToken) {
+        // admin.signOut kullanıcı id'si değil JWT bekler; 'local' = yalnızca bu oturum
+        const { error } = await supabaseAdmin.auth.admin.signOut(req.accessToken, 'local');
+        if (error) throw error;
         logger.info('User logged out', { userId: req.user.id });
       }
 

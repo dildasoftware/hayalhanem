@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { supabase } from '../../lib/supabase';
+import { supabase, isDemoMode } from '../../lib/supabase';
+import { registerUser } from '../../lib/api';
 import Input from '../ui/Input';
 import Button from '../ui/Button';
 
@@ -26,39 +27,29 @@ export default function RegisterForm() {
       return;
     }
 
+    if (password.length < 8) {
+      setError('Şifre en az 8 karakter olmalıdır.');
+      setLoading(false);
+      return;
+    }
+
     try {
-      const { data, error: authError } = await supabase.auth.signUp({
+      // Hesabı yalnızca backend oluşturur; tarayıcıda ayrıca signUp çağrılmaz
+      if (!isDemoMode) {
+        await registerUser({ email, password, name });
+      }
+
+      const { error: authError } = await supabase.auth.signInWithPassword({
         email,
         password,
-        options: {
-          data: {
-            name,
-          },
-        },
       });
 
       if (authError) {
-        throw authError;
+        throw new Error('Hesabın oluşturuldu ama giriş yapılamadı. Giriş sayfasından tekrar dene.');
       }
 
-      if (data.user) {
-        // Create user record in our database
-        try {
-          const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/auth/register`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, password, name }),
-          });
-          if (!res.ok) {
-             console.warn('API sync might have failed or duplicate user.');
-          }
-        } catch (apiErr) {
-          console.warn('Backend API could not be reached, but continuing in DEMO mode:', apiErr);
-        }
-
-        router.push('/dashboard');
-        router.refresh();
-      }
+      router.push('/dashboard');
+      router.refresh();
     } catch (err: any) {
       setError(err.message || 'Kayıt olurken bir hata oluştu.');
     } finally {

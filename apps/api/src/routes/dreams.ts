@@ -416,7 +416,7 @@ router.put(
 
       const { data: dream, error: fetchError } = await supabaseAdmin
         .from('dreams')
-        .select('id, title, category, status, user_id')
+        .select('id, title, status, created_at')
         .eq('id', dreamId)
         .eq('user_id', userId)
         .single();
@@ -433,6 +433,15 @@ router.put(
         res.status(400).json({
           success: false,
           error: 'Bu hayal zaten gerçekleştirilmiş.',
+        } satisfies ApiResponse);
+        return;
+      }
+
+      // Silinmiş hayal yanıtla yeniden aktifleşmesin (plan limiti de böyle aşılabiliyordu)
+      if (dream.status === 'abandoned') {
+        res.status(400).json({
+          success: false,
+          error: 'Bu hayal silinmiş, yanıt verilemez.',
         } satisfies ApiResponse);
         return;
       }
@@ -456,19 +465,28 @@ router.put(
         return;
       }
 
-      // ✅ DÜZELTİLDİ: note her response türü için kaydediliyor
-      if (note || response) {
-        await supabaseAdmin
+      // Yanıtı, bekleyen en eski hatırlatmaya yaz
+      const { data: pending, error: pendingError } = await supabaseAdmin
+        .from('reminders')
+        .select('id')
+        .eq('dream_id', dreamId)
+        .is('response', null)
+        .order('scheduled_at', { ascending: true })
+        .limit(1)
+        .maybeSingle();
+
+      if (pendingError) {
+        logger.error('Failed to find pending reminder', pendingError);
+      } else if (pending) {
+        const { error: responseError } = await supabaseAdmin
           .from('reminders')
           .update({
             response,
             responded_at: new Date().toISOString(),
             ...(note ? { note } : {}),
           })
-          .eq('dream_id', dreamId)
-          .is('response', null)
-          .order('scheduled_at', { ascending: true })
-          .limit(1);
+          .eq('id', pending.id);
+        if (responseError) logger.error('Failed to save reminder response', responseError);
       }
 
       // Gerçekleşme kutlama emaili
@@ -483,7 +501,8 @@ router.put(
           if (userRecord) {
             await sendFulfilledEmail(
               { email: userRecord.email, name: userRecord.name },
-              { title: dream.title, category: dream.category },
+              { title: dream.title, sealedAt: dream.created_at },
+              fulfilledAt!,
             );
           }
         } catch (emailErr) {

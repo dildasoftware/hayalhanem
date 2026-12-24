@@ -19,6 +19,8 @@ declare global {
     interface Request {
       /** Kimliği doğrulanmış Supabase kullanıcısı */
       user?: SupabaseUser;
+      /** Doğrulanmış ham JWT */
+      accessToken?: string;
       /** Kullanıcı JWT'sine kilitli Supabase istemcisi (RLS için) */
       supabase?: SupabaseClient;
     }
@@ -36,6 +38,19 @@ export const supabaseAdmin: SupabaseClient = createClient(
   env.SUPABASE_SERVICE_ROLE_KEY,
   { auth: { autoRefreshToken: false, persistSession: false } },
 );
+
+/**
+ * Oturum açma işlemleri için tek kullanımlık istemci üretir.
+ *
+ * signInWithPassword, dönen oturumu istemcinin belleğine yazar ve sonraki tüm
+ * sorgular o kullanıcının JWT'siyle gider. Bu yüzden supabaseAdmin üzerinde
+ * ASLA oturum açılmamalıdır.
+ */
+export function createAuthClient(): SupabaseClient {
+  return createClient(env.SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+}
 
 // ─── Auth Middleware ──────────────────────────────────────────────────────────
 
@@ -103,6 +118,7 @@ export async function authMiddleware(
     );
 
     req.user = data.user;
+    req.accessToken = token;
     req.supabase = userSupabase;
 
     next();

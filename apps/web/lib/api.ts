@@ -23,6 +23,9 @@ import type {
   ApiResponse,
   PaginatedResponse,
   User,
+  RegisterInput,
+  BillingCycle,
+  PlanType,
 } from '@hayalhanem/shared';
 
 // ✅ DÜZELTİLDİ: Default port 4000 (env tanımıyla eşleşiyor)
@@ -168,6 +171,32 @@ export async function getRandomInspirations(
   return fetchApi<ApiResponse<Inspiration[]>>(
     `/inspirations/random?count=${count}`,
   );
+}
+
+// ─── Auth API ─────────────────────────────────────────────────────────────────
+
+/**
+ * Yeni hesap oluşturur (auth kaydı + profil satırı tek işlemde, backend'de).
+ * Oturum açmaz; ardından supabase.auth.signInWithPassword çağrılmalıdır.
+ */
+export async function registerUser(input: RegisterInput): Promise<ApiResponse> {
+  return fetchApi<ApiResponse>('/auth/register', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+// ─── Subscription API ─────────────────────────────────────────────────────────
+
+/** Seçilen plan için iyzico ödeme formunu başlatır. */
+export async function createCheckout(
+  plan: PlanType,
+  billingCycle: BillingCycle,
+): Promise<ApiResponse<{ checkoutFormContent: string; token: string }>> {
+  return fetchApi('/subscribe', {
+    method: 'POST',
+    body: JSON.stringify({ plan, billing_cycle: billingCycle }),
+  });
 }
 
 // ─── User / Profile API ───────────────────────────────────────────────────────
