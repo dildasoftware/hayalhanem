@@ -174,6 +174,8 @@ CREATE TABLE inspirations (
   category    inspiration_category,
   used_count  int                     NOT NULL DEFAULT 0,
   is_active   boolean                 NOT NULL DEFAULT true,
+  -- Kaynağı denetlenmemiş söz hiçbir yerde gösterilmez
+  verified    boolean                 NOT NULL DEFAULT false,
   created_at  timestamptz             NOT NULL DEFAULT now()
 );
 
@@ -283,7 +285,7 @@ CREATE INDEX idx_reminders_sent_at      ON reminders (sent_at);
 -- inspirations
 CREATE INDEX idx_inspirations_category    ON inspirations (category);
 CREATE INDEX idx_inspirations_source_type ON inspirations (source_type);
-CREATE INDEX idx_inspirations_is_active   ON inspirations (is_active) WHERE is_active = true;
+CREATE INDEX idx_inspirations_is_active   ON inspirations (used_count, created_at) WHERE is_active AND verified;
 
 -- subscriptions
 CREATE INDEX idx_subscriptions_user_id ON subscriptions (user_id);
@@ -490,10 +492,10 @@ CREATE POLICY reminders_delete_own ON reminders
 -- ---------------------------------------------------------------------------
 -- 6.4 inspirations policies (public read, admin write)
 -- ---------------------------------------------------------------------------
--- Everyone can read active inspirations
+-- Everyone can read active, source-checked inspirations
 CREATE POLICY inspirations_select_all ON inspirations
   FOR SELECT
-  USING (is_active = true);
+  USING (is_active AND verified);
 
 -- Only service_role (server-side) can insert/update/delete inspirations
 -- These are implicitly denied for authenticated users because no policy grants them

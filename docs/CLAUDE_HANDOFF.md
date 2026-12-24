@@ -214,7 +214,7 @@ Base: `http://localhost:4000/api`
 9. **`docs/API.md` uyumsuzluğu:** `POST /api/subscribe` için `billingCycle` yazıyor; backend `billing_cycle` bekliyor.
 10. **`iyzicoService.ts` TODO alanları:** `gsmNumber` (`+905000000000`) ve `identityNumber` (`00000000000`) placeholder; production Iyzico için gerçek kullanıcı bilgisi/onayı gerekebilir.
 11. **Eksik statik/yasal sayfalar:** `constants.ts` içindeki `FOOTER_LINKS` → `/yardim`, `/iletisim`, `/sss`, `/gizlilik`, `/kullanim-sartlari`, `/kvkk` sayfaları henüz yok.
-12. **Eksik görsel/PWA varlıkları:** `app/layout.tsx` → `/og-image.png`, `/favicon.ico`, `/favicon-16x16.png`, `/apple-touch-icon.png` `apps/web/public/` içinde yok.
+12. **Eksik görsel/PWA varlıkları:** `app/layout.tsx` → `/og-image.jpg`, `/favicon.ico`, `/favicon-16x16.png`, `/apple-touch-icon.png` `apps/web/public/` içinde yok.
 13. **Eksik Docker & Git & Test:**
     - Klasör henüz git deposu değil (`git init` yapılmamış).
     - `docker-compose.yml`, olmayan `apps/web/Dockerfile` ve `apps/api/Dockerfile` dosyalarına referans veriyor.

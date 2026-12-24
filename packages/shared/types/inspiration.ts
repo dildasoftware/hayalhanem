@@ -22,6 +22,8 @@ export interface Inspiration {
   category: InspirationCategory;
   used_count: number;
   is_active: boolean;
+  /** Metin ve künye kaynak eserle karşılaştırıldı */
+  verified: boolean;
   created_at: string;
 }
 

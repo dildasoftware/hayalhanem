@@ -23,7 +23,7 @@ async function findByDate(date: string): Promise<DailyInspiration | null> {
 }
 
 /**
- * Bugünün ilhamını döner; yoksa en az kullanılan aktif ilhamı seçip kaydeder.
+ * Bugünün ilhamını döner; yoksa en az kullanılan, kaynağı doğrulanmış ilhamı seçip kaydeder.
  * Aynı anda iki çağrı gelirse `date` üzerindeki unique kısıt yalnızca birini kabul eder,
  * diğeri kazananın kaydını okur.
  *
@@ -41,6 +41,7 @@ export async function getOrCreateDailyInspiration(
     .from('inspirations')
     .select('id')
     .eq('is_active', true)
+    .eq('verified', true)
     .order('used_count', { ascending: true })
     .order('created_at', { ascending: true })
     .limit(1)

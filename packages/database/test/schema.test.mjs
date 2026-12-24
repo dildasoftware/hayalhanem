@@ -48,6 +48,16 @@ test('şema ve seed temiz veritabanına kurulur', async () => {
   assert.equal(rows[0].n, 105);
 });
 
+test('kaynağı doğrulanmamış söz kullanıcıya görünmez', async () => {
+  const { rows: hidden } = await db.query(
+    'SELECT count(*)::int AS n FROM inspirations WHERE NOT verified',
+  );
+  assert.ok(hidden[0].n > 0);
+  const { rows } = await as(USER, 'SELECT verified, source_type FROM inspirations');
+  assert.ok(rows.length > 0 && rows.every((r) => r.verified));
+  assert.ok(rows.every((r) => r.source_type !== 'scholar'));
+});
+
 test('kullanıcı kendi planını veya sayacını değiştiremez', async () => {
   await assert.rejects(as(USER, `UPDATE users SET plan = 'oak'`), /permission denied/);
   await assert.rejects(

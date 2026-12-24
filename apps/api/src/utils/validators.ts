@@ -71,11 +71,7 @@ export const CreateDreamSchema = z.object({
     .optional()
     .default([1]),
   is_private: z.boolean().optional().default(true),
-  tags: z
-    .array(z.string().min(1).max(50).trim())
-    .max(10)
-    .optional()
-    .default([]),
+  tags: z.array(z.string().min(1).max(50).trim()).max(10).optional().default([]),
 });
 
 /** Inferred TS type for CreateDreamSchema */
@@ -86,11 +82,7 @@ export type CreateDreamBody = z.infer<typeof CreateDreamSchema>;
  */
 export const FulfillDreamSchema = z.object({
   response: reminderResponseEnum,
-  note: z
-    .string()
-    .max(2000, 'Not en fazla 2000 karakter olabilir')
-    .trim()
-    .optional(),
+  note: z.string().max(2000, 'Not en fazla 2000 karakter olabilir').trim().optional(),
 });
 
 /** Inferred TS type for FulfillDreamSchema */
@@ -130,10 +122,7 @@ export const LoginSchema = z.object({
     .max(255)
     .trim()
     .toLowerCase(),
-  password: z
-    .string()
-    .min(1, 'Şifre boş olamaz')
-    .max(128),
+  password: z.string().min(1, 'Şifre boş olamaz').max(128),
 });
 
 /** Inferred TS type for LoginSchema */
@@ -150,17 +139,8 @@ export const UpdateProfileSchema = z.object({
     .max(100, 'İsim en fazla 100 karakter olabilir')
     .trim()
     .optional(),
-  avatar_url: z
-    .string()
-    .url('Geçerli bir URL giriniz')
-    .max(500)
-    .nullable()
-    .optional(),
-  timezone: z
-    .string()
-    .min(1)
-    .max(60)
-    .optional(),
+  avatar_url: z.string().url('Geçerli bir URL giriniz').max(500).nullable().optional(),
+  timezone: z.string().min(1).max(60).optional(),
   email_reminders: z.boolean().optional(),
 });
 
@@ -176,20 +156,12 @@ export const CreateInspirationSchema = z.object({
     .min(1, 'Metin boş olamaz')
     .max(1000, 'Metin en fazla 1000 karakter olabilir')
     .trim(),
-  arabic_text: z
-    .string()
-    .max(2000)
-    .trim()
-    .nullable()
-    .optional()
-    .default(null),
-  source: z
-    .string()
-    .min(1, 'Kaynak boş olamaz')
-    .max(200)
-    .trim(),
+  arabic_text: z.string().max(2000).trim().nullable().optional().default(null),
+  source: z.string().min(1, 'Kaynak boş olamaz').max(200).trim(),
   source_type: inspirationSourceTypeEnum,
   category: inspirationCategoryEnum,
+  /** Metin ve künye kaynak eserle karşılaştırıldıysa true; yoksa söz gösterilmez */
+  verified: z.boolean().default(false),
 });
 
 /** Inferred TS type for CreateInspirationSchema */
@@ -245,7 +217,11 @@ const intentionTitle = z
   .trim()
   .min(1, 'Niyet boş olamaz')
   .max(200, 'Niyet en fazla 200 karakter olabilir');
-const intentionNote = z.string().trim().max(1000, 'Not en fazla 1000 karakter olabilir').nullable();
+const intentionNote = z
+  .string()
+  .trim()
+  .max(1000, 'Not en fazla 1000 karakter olabilir')
+  .nullable();
 const journalContent = z
   .string()
   .trim()
@@ -282,10 +258,7 @@ export const UpdateIntentionSchema = z
 export const CreateJournalEntrySchema = z.object({
   content: journalContent,
   intention_id: z.string().uuid().nullable().optional().default(null),
-  entry_date: z
-    .string()
-    .date('Geçerli bir tarih giriniz')
-    .optional(),
+  entry_date: z.string().date('Geçerli bir tarih giriniz').optional(),
 });
 
 export const UpdateJournalEntrySchema = z.object({ content: journalContent });

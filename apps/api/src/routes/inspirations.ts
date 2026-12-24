@@ -70,7 +70,8 @@ router.get(
       const { count, error: countError } = await supabaseAdmin
         .from('inspirations')
         .select('id', { count: 'exact', head: true })
-        .eq('is_active', true);
+        .eq('is_active', true)
+        .eq('verified', true);
 
       if (countError || !count || count === 0) {
         res.status(404).json({
@@ -87,6 +88,7 @@ router.get(
         .from('inspirations')
         .select('*')
         .eq('is_active', true)
+        .eq('verified', true)
         .range(randomOffset, randomOffset)
         .single();
 
@@ -146,6 +148,7 @@ router.post(
           category: body.category,
           used_count: 0,
           is_active: true,
+          verified: body.verified,
         })
         .select('*')
         .single();
