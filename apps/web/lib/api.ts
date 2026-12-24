@@ -1,18 +1,11 @@
 /**
  * @module lib/api
- * Frontend API istemcisi — Express API ile iletişim.
- *
- * Düzeltmeler:
- * - ✅ getSupabaseClient() import'u düzeltildi (supabase.ts'de artık var)
- * - ✅ /inspirations/daily → /inspirations (route eşleşmesi düzeltildi)
- * - ✅ Default API URL port'u 4000 olarak düzeltildi (3001 → 4000)
- * - ✅ /auth/profile PUT route'u için updateProfile() düzeltildi
- * - ✅ /dreams/stats GET route'u getDashboardStats() düzeltildi
- *
- * SRP: Bu modül yalnızca API çağrısı sorumluluğunu üstlenir.
+ * Express API istemcisi. Tüm istekler fetchApi'den geçer; demo modunda
+ * ağ yerine lib/demo yanıt verir.
  */
 
-import { getSupabaseClient } from './supabase';
+import { demoApi } from './demo';
+import { isDemoMode, supabase } from './supabase';
 import type {
   Dream,
   CreateDreamInput,
@@ -26,26 +19,28 @@ import type {
   RegisterInput,
   BillingCycle,
   PlanType,
+  Reminder,
+  Intention,
+  IntentionWithProgress,
+  CreateIntentionInput,
+  UpdateIntentionInput,
+  JournalEntry,
+  CreateJournalEntryInput,
 } from '@hayalhanem/shared';
 
-// ✅ DÜZELTİLDİ: Default port 4000 (env tanımıyla eşleşiyor)
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api';
+const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api';
 
 // ─── Fetch Wrapper ────────────────────────────────────────────────────────────
 
 /**
  * Auth başlığını otomatik olarak ekleyen fetch wrapper.
- * Demo modunda Bearer token 'demo_token_123' olarak gönderilir.
  *
  * @param endpoint - API endpoint'i (API_BASE'e göreceli)
  * @param options  - Fetch seçenekleri
  */
-async function fetchApi<T>(
-  endpoint: string,
-  options: RequestInit = {},
-): Promise<T> {
-  const supabase = getSupabaseClient();
+async function fetchApi<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  if (isDemoMode) return demoApi(endpoint, options) as Promise<T>;
+
   const {
     data: { session },
   } = await supabase.auth.getSession();
@@ -93,19 +88,20 @@ export async function getDreams(
   return fetchApi<PaginatedResponse<Dream>>(`/dreams?${params.toString()}`);
 }
 
+/** Hayal + hatırlatma geçmişi */
+export type DreamDetail = Dream & { reminders: Reminder[] };
+
 /**
  * ID'ye göre tek bir hayal çeker.
  */
-export async function getDreamById(id: string): Promise<ApiResponse<Dream>> {
-  return fetchApi<ApiResponse<Dream>>(`/dreams/${id}`);
+export async function getDreamById(id: string): Promise<ApiResponse<DreamDetail>> {
+  return fetchApi<ApiResponse<DreamDetail>>(`/dreams/${id}`);
 }
 
 /**
  * Yeni hayal oluşturur.
  */
-export async function createDream(
-  input: CreateDreamInput,
-): Promise<ApiResponse<Dream>> {
+export async function createDream(input: CreateDreamInput): Promise<ApiResponse<Dream>> {
   return fetchApi<ApiResponse<Dream>>('/dreams', {
     method: 'POST',
     body: JSON.stringify(input),
@@ -128,9 +124,7 @@ export async function fulfillDream(
 /**
  * Hayali siler (soft delete — status 'abandoned' olur).
  */
-export async function deleteDream(
-  dreamId: string,
-): Promise<ApiResponse<void>> {
+export async function deleteDream(dreamId: string): Promise<ApiResponse<void>> {
   return fetchApi<ApiResponse<void>>(`/dreams/${dreamId}`, {
     method: 'DELETE',
   });
@@ -140,9 +134,6 @@ export async function deleteDream(
 
 /**
  * Giriş yapmış kullanıcının dashboard istatistiklerini çeker.
- *
- * ✅ DÜZELTİLDİ: /dashboard/stats → /dreams/stats
- * (Backend endpoint GET /api/dreams/stats olarak tanımlı)
  */
 export async function getDashboardStats(): Promise<ApiResponse<DashboardStats>> {
   return fetchApi<ApiResponse<DashboardStats>>('/dreams/stats');
@@ -152,25 +143,61 @@ export async function getDashboardStats(): Promise<ApiResponse<DashboardStats>> 
 
 /**
  * Günün ilham sözünü çeker.
- *
- * ✅ DÜZELTİLDİ: /inspirations/daily → /inspirations
- * (Backend endpoint GET /api/inspirations olarak tanımlı)
  */
-export async function getDailyInspiration(): Promise<
-  ApiResponse<DailyInspiration>
-> {
+export async function getDailyInspiration(): Promise<ApiResponse<DailyInspiration>> {
   return fetchApi<ApiResponse<DailyInspiration>>('/inspirations');
 }
 
-/**
- * Rastgele ilham sözleri çeker.
- */
-export async function getRandomInspirations(
-  count = 5,
-): Promise<ApiResponse<Inspiration[]>> {
-  return fetchApi<ApiResponse<Inspiration[]>>(
-    `/inspirations/random?count=${count}`,
-  );
+/** Rastgele bir ilham sözü çeker. */
+export async function getRandomInspiration(): Promise<ApiResponse<Inspiration>> {
+  return fetchApi('/inspirations/random');
+}
+
+// ─── Niyet & Günlük API ───────────────────────────────────────────────────────
+
+export async function getIntentions(): Promise<ApiResponse<IntentionWithProgress[]>> {
+  return fetchApi('/intentions');
+}
+
+export async function createIntention(
+  input: CreateIntentionInput,
+): Promise<ApiResponse<Intention>> {
+  return fetchApi('/intentions', { method: 'POST', body: JSON.stringify(input) });
+}
+
+export async function updateIntention(
+  id: string,
+  input: UpdateIntentionInput,
+): Promise<ApiResponse<Intention>> {
+  return fetchApi(`/intentions/${id}`, { method: 'PATCH', body: JSON.stringify(input) });
+}
+
+export async function deleteIntention(id: string): Promise<ApiResponse> {
+  return fetchApi(`/intentions/${id}`, { method: 'DELETE' });
+}
+
+export async function getJournal(
+  page = 1,
+  limit = 10,
+): Promise<PaginatedResponse<JournalEntry>> {
+  return fetchApi(`/journal?page=${page}&limit=${limit}`);
+}
+
+export async function createJournalEntry(
+  input: CreateJournalEntryInput,
+): Promise<ApiResponse<JournalEntry>> {
+  return fetchApi('/journal', { method: 'POST', body: JSON.stringify(input) });
+}
+
+export async function updateJournalEntry(
+  id: string,
+  content: string,
+): Promise<ApiResponse<JournalEntry>> {
+  return fetchApi(`/journal/${id}`, { method: 'PUT', body: JSON.stringify({ content }) });
+}
+
+export async function deleteJournalEntry(id: string): Promise<ApiResponse> {
+  return fetchApi(`/journal/${id}`, { method: 'DELETE' });
 }
 
 // ─── Auth API ─────────────────────────────────────────────────────────────────
@@ -210,14 +237,25 @@ export async function getCurrentUser(): Promise<ApiResponse<User>> {
 
 /**
  * Kullanıcı profilini günceller.
- *
- * ✅ DÜZELTİLDİ: PUT /auth/profile — backend'de artık bu route tanımlı.
  */
 export async function updateProfile(
-  data: Partial<Pick<User, 'name' | 'avatar_url' | 'timezone'>>,
+  data: Partial<Pick<User, 'name' | 'avatar_url' | 'timezone' | 'email_reminders'>>,
 ): Promise<ApiResponse<User>> {
   return fetchApi<ApiResponse<User>>('/auth/profile', {
     method: 'PUT',
     body: JSON.stringify(data),
+  });
+}
+
+/** Kullanıcının tüm verisini getirir (KVKK veri taşınabilirliği). */
+export async function exportMyData(): Promise<ApiResponse> {
+  return fetchApi('/auth/export');
+}
+
+/** Hesabı ve tüm veriyi kalıcı olarak siler. */
+export async function deleteAccount(password: string): Promise<ApiResponse> {
+  return fetchApi('/auth/account', {
+    method: 'DELETE',
+    body: JSON.stringify({ password }),
   });
 }

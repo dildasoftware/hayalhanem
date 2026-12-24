@@ -161,6 +161,7 @@ export const UpdateProfileSchema = z.object({
     .min(1)
     .max(60)
     .optional(),
+  email_reminders: z.boolean().optional(),
 });
 
 /** Inferred TS type for UpdateProfileSchema */
@@ -236,3 +237,59 @@ export const DreamListQuerySchema = PaginationSchema.extend({
 
 /** Inferred TS type for DreamListQuerySchema */
 export type DreamListQuery = z.infer<typeof DreamListQuerySchema>;
+
+// ─── Niyet & Günlük ───────────────────────────────────────────────
+
+const intentionTitle = z
+  .string()
+  .trim()
+  .min(1, 'Niyet boş olamaz')
+  .max(200, 'Niyet en fazla 200 karakter olabilir');
+const intentionNote = z.string().trim().max(1000, 'Not en fazla 1000 karakter olabilir').nullable();
+const journalContent = z
+  .string()
+  .trim()
+  .min(1, 'Günlük yazısı boş olamaz')
+  .max(10000, 'Günlük yazısı en fazla 10000 karakter olabilir');
+
+export const CreateIntentionSchema = z
+  .object({
+    title: intentionTitle,
+    note: intentionNote.optional().default(null),
+    schedule: z.enum(['daily', 'weekly', 'monthly', 'holy_days']),
+    weekday: z.number().int().min(0).max(6).nullable().optional().default(null),
+    month_day: z.number().int().min(1).max(28).nullable().optional().default(null),
+    email_prompt: z.boolean().optional().default(true),
+  })
+  .refine((v) => v.schedule !== 'weekly' || v.weekday !== null, 'Haftanın gününü seç')
+  .refine((v) => v.schedule !== 'monthly' || v.month_day !== null, 'Ayın gününü seç')
+  // Zamanlamayla ilgisiz alanlar veritabanı kısıtına takılmasın
+  .transform((v) => ({
+    ...v,
+    weekday: v.schedule === 'weekly' ? v.weekday : null,
+    month_day: v.schedule === 'monthly' ? v.month_day : null,
+  }));
+
+export const UpdateIntentionSchema = z
+  .object({
+    title: intentionTitle.optional(),
+    note: intentionNote.optional(),
+    is_active: z.boolean().optional(),
+    email_prompt: z.boolean().optional(),
+  })
+  .refine((v) => Object.keys(v).length > 0, 'Güncellenecek en az bir alan gereklidir');
+
+export const CreateJournalEntrySchema = z.object({
+  content: journalContent,
+  intention_id: z.string().uuid().nullable().optional().default(null),
+  entry_date: z
+    .string()
+    .date('Geçerli bir tarih giriniz')
+    .optional(),
+});
+
+export const UpdateJournalEntrySchema = z.object({ content: journalContent });
+
+export const DeleteAccountSchema = z.object({
+  password: z.string().min(1, 'Şifreni gir').max(128),
+});

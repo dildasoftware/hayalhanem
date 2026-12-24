@@ -8,25 +8,33 @@ let rows: Row[] = [];
 function table(name: string) {
   let patch: any = null;
   let range: [number, number] | null = null;
-  const q: any = new Proxy({}, {
-    get(_t, prop: string) {
-      if (prop === 'update') return (p: any) => ((patch = p), q);
-      if (prop === 'range') return (a: number, b: number) => ((range = [a, b]), q);
-      if (prop === 'eq')
-        return (_c: string, id: string) => {
-          if (name === 'reminders' && patch) rows.find((r) => r.id === id)!.sent_at = patch.sent_at;
-          return q;
-        };
-      if (prop === 'then') {
-        const data = range ? rows.filter((r) => !r.sent_at).slice(range[0], range[1] + 1) : null;
-        return (ok: any) => ok({ data, error: null });
-      }
-      return () => q;
+  const q: any = new Proxy(
+    {},
+    {
+      get(_t, prop: string) {
+        if (prop === 'update') return (p: any) => ((patch = p), q);
+        if (prop === 'range') return (a: number, b: number) => ((range = [a, b]), q);
+        if (prop === 'eq')
+          return (_c: string, id: string) => {
+            if (name === 'reminders' && patch)
+              rows.find((r) => r.id === id)!.sent_at = patch.sent_at;
+            return q;
+          };
+        if (prop === 'then') {
+          const data = range
+            ? rows.filter((r) => !r.sent_at).slice(range[0], range[1] + 1)
+            : null;
+          return (ok: any) => ok({ data, error: null });
+        }
+        return () => q;
+      },
     },
-  });
+  );
   return q;
 }
-jest.mock('../src/middleware/auth', () => ({ supabaseAdmin: { from: (n: string) => table(n) } }));
+jest.mock('../src/middleware/auth', () => ({
+  supabaseAdmin: { from: (n: string) => table(n) },
+}));
 
 import { processReminders } from '../src/services/cron/reminderCron';
 
@@ -34,7 +42,13 @@ const make = (id: string, status = 'active'): Row => ({
   id,
   month_number: 1,
   sent_at: null,
-  dreams: { id: `d-${id}`, title: 't', created_at: '2026-01-01', status, users: { email: `${id}@x.com`, name: id } },
+  dreams: {
+    id: `d-${id}`,
+    title: 't',
+    created_at: '2026-01-01',
+    status,
+    users: { email: `${id}@x.com`, name: id, email_reminders: true },
+  },
 });
 
 beforeEach(() => sendReminderEmail.mockReset().mockResolvedValue(undefined));
@@ -59,6 +73,13 @@ test('200 kayıtlık partiyi aşan kuyruk aynı gün biter, kimse iki kez mail a
 
 test('gerçekleşmiş veya silinmiş hayal için mail gitmez', async () => {
   rows = [make('a', 'fulfilled'), make('b', 'abandoned')];
+  await processReminders();
+  expect(sendReminderEmail).not.toHaveBeenCalled();
+});
+
+test('e-postayı kapatan kullanıcıya mail gitmez', async () => {
+  rows = [make('a')];
+  rows[0].dreams.users.email_reminders = false;
   await processReminders();
   expect(sendReminderEmail).not.toHaveBeenCalled();
 });

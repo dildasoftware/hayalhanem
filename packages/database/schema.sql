@@ -60,6 +60,14 @@ CREATE TYPE billing_cycle AS ENUM (
   'yearly'
 );
 
+-- How often a recurring intention comes due
+CREATE TYPE intention_schedule AS ENUM (
+  'daily',
+  'weekly',
+  'monthly',
+  'holy_days'
+);
+
 -- Source type for inspirational content
 CREATE TYPE inspiration_source_type AS ENUM (
   'quran',
@@ -88,7 +96,8 @@ CREATE TYPE inspiration_category AS ENUM (
 -- 3.1 users
 -- ---------------------------------------------------------------------------
 CREATE TABLE users (
-  id              uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+  -- Hesap silinince (auth.users) profil ve tüm kişisel veriler de silinir
+  id              uuid        PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   email           varchar     UNIQUE NOT NULL,
   name            varchar     NOT NULL,
   avatar_url      text,
@@ -96,6 +105,7 @@ CREATE TABLE users (
   plan_expires_at timestamptz,
   dream_count     int         NOT NULL DEFAULT 0,
   timezone        varchar     NOT NULL DEFAULT 'Europe/Istanbul',
+  email_reminders boolean     NOT NULL DEFAULT true,
   created_at      timestamptz NOT NULL DEFAULT now(),
   updated_at      timestamptz
 );
@@ -210,6 +220,48 @@ CREATE TABLE daily_inspirations (
 
 COMMENT ON TABLE daily_inspirations IS 'Maps each calendar date to a single inspiration shown to all users';
 
+-- ---------------------------------------------------------------------------
+-- 3.7 intentions — tekrarlayan niyetler
+-- ---------------------------------------------------------------------------
+CREATE TABLE intentions (
+  id               uuid               PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id          uuid               NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title            varchar(200)       NOT NULL,
+  note             text,
+  schedule         intention_schedule NOT NULL,
+  weekday          smallint           CHECK (weekday BETWEEN 0 AND 6),
+  month_day        smallint           CHECK (month_day BETWEEN 1 AND 28),
+  is_active        boolean            NOT NULL DEFAULT true,
+  email_prompt     boolean            NOT NULL DEFAULT true,
+  last_prompted_on date,
+  created_at       timestamptz        NOT NULL DEFAULT now(),
+  CONSTRAINT intentions_schedule_fields CHECK (
+    (schedule = 'weekly') = (weekday IS NOT NULL) AND
+    (schedule = 'monthly') = (month_day IS NOT NULL)
+  )
+);
+
+COMMENT ON TABLE intentions IS 'Recurring spiritual intentions (daily / weekly / monthly / holy days)';
+COMMENT ON COLUMN intentions.weekday IS '0 = Sunday … 6 = Saturday, only for weekly';
+COMMENT ON COLUMN intentions.last_prompted_on IS 'Calendar day the last e-mail prompt was sent; prevents duplicates';
+
+-- ---------------------------------------------------------------------------
+-- 3.8 journal_entries — manevi günlük
+-- ---------------------------------------------------------------------------
+CREATE TABLE journal_entries (
+  id           uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id      uuid        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  intention_id uuid        REFERENCES intentions(id) ON DELETE SET NULL,
+  entry_date   date        NOT NULL,
+  content      text        NOT NULL,
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  updated_at   timestamptz,
+  -- Bir niyet için günde tek kayıt; serbest yazılarda (NULL) sınır yok
+  UNIQUE (intention_id, entry_date)
+);
+
+COMMENT ON TABLE journal_entries IS 'Spiritual journal; optionally linked to a recurring intention';
+
 -- ============================================================================
 -- 4. INDEXES
 -- ============================================================================
@@ -237,6 +289,11 @@ CREATE INDEX idx_inspirations_is_active   ON inspirations (is_active) WHERE is_a
 CREATE INDEX idx_subscriptions_user_id ON subscriptions (user_id);
 CREATE INDEX idx_subscriptions_status  ON subscriptions (status);
 
+-- intentions & journal
+CREATE INDEX idx_intentions_user_id ON intentions (user_id);
+CREATE INDEX idx_intentions_active  ON intentions (id) WHERE is_active AND email_prompt;
+CREATE INDEX idx_journal_user_date  ON journal_entries (user_id, entry_date DESC);
+
 -- daily_inspirations
 CREATE INDEX idx_daily_inspirations_date           ON daily_inspirations (date DESC);
 CREATE INDEX idx_daily_inspirations_inspiration_id ON daily_inspirations (inspiration_id);
@@ -258,6 +315,11 @@ $$ LANGUAGE plpgsql;
 
 CREATE TRIGGER trg_users_updated_at
   BEFORE UPDATE ON users
+  FOR EACH ROW
+  EXECUTE FUNCTION fn_set_updated_at();
+
+CREATE TRIGGER trg_journal_updated_at
+  BEFORE UPDATE ON journal_entries
   FOR EACH ROW
   EXECUTE FUNCTION fn_set_updated_at();
 
@@ -359,6 +421,8 @@ ALTER TABLE reminders          ENABLE ROW LEVEL SECURITY;
 ALTER TABLE inspirations       ENABLE ROW LEVEL SECURITY;
 ALTER TABLE subscriptions      ENABLE ROW LEVEL SECURITY;
 ALTER TABLE daily_inspirations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE intentions         ENABLE ROW LEVEL SECURITY;
+ALTER TABLE journal_entries    ENABLE ROW LEVEL SECURITY;
 
 -- ---------------------------------------------------------------------------
 -- 6.1 users policies
@@ -453,6 +517,17 @@ CREATE POLICY daily_inspirations_select_all ON daily_inspirations
 
 -- Only service_role can manage daily inspirations (via cron/backend)
 
+-- ---------------------------------------------------------------------------
+-- 6.7 intentions & journal policies (yazma yalnızca backend üzerinden)
+-- ---------------------------------------------------------------------------
+CREATE POLICY intentions_select_own ON intentions
+  FOR SELECT
+  USING (user_id = auth.uid());
+
+CREATE POLICY journal_select_own ON journal_entries
+  FOR SELECT
+  USING (user_id = auth.uid());
+
 -- ============================================================================
 -- 7. ADMIN / SERVICE ROLE POLICIES
 -- Supabase service_role key bypasses RLS by default, so these are not
@@ -530,7 +605,8 @@ CREATE UNIQUE INDEX idx_subscriptions_payment_token
 -- yazma kapatılır (aksi hâlde kullanıcı kendi plan'ını 'oak' yapabilir).
 -- ============================================================================
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE
-  ON users, dreams, reminders, inspirations, subscriptions, daily_inspirations
+  ON users, dreams, reminders, inspirations, subscriptions, daily_inspirations,
+     intentions, journal_entries
   FROM anon, authenticated;
 
 -- Kullanıcı yalnızca zararsız profil alanlarını doğrudan güncelleyebilir

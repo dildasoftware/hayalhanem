@@ -1,6 +1,10 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
-import type { AuthChangeEvent, User as SupabaseUser, Session } from '@supabase/supabase-js';
+import type {
+  AuthChangeEvent,
+  User as SupabaseUser,
+  Session,
+} from '@supabase/supabase-js';
 
 export interface AuthState {
   user: SupabaseUser | null;
@@ -22,7 +26,9 @@ export function useAuth() {
     // Get initial session
     const initSession = async () => {
       try {
-        const { data: { session } } = await supabase.auth.getSession();
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
         setState({
           user: session?.user ?? null,
           session,
@@ -30,21 +36,23 @@ export function useAuth() {
         });
       } catch (error) {
         console.error('Error getting session:', error);
-        setState(prev => ({ ...prev, loading: false }));
+        setState((prev) => ({ ...prev, loading: false }));
       }
     };
 
     initSession();
 
     // Listen for auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(
       (_event: AuthChangeEvent, session: Session | null) => {
         setState({
           user: session?.user ?? null,
           session,
           loading: false,
         });
-      }
+      },
     );
 
     return () => {
@@ -54,7 +62,9 @@ export function useAuth() {
 
   const signOut = async () => {
     try {
-      await supabase.auth.signOut();
+      // 'local': yalnızca bu cihazdaki oturum
+      await supabase.auth.signOut({ scope: 'local' });
+      window.location.href = '/';
     } catch (error) {
       console.error('Error signing out:', error);
     }

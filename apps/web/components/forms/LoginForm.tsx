@@ -33,7 +33,9 @@ export default function LoginForm() {
       }
 
       if (data.session) {
-        router.push('/dashboard');
+        // Yalnızca site içi adrese dön ('//site.com' dış adrestir)
+        const next = new URLSearchParams(window.location.search).get('devam');
+        router.push(next && /^\/(?![\/\\])/.test(next) ? next : '/dashboard');
         router.refresh();
       }
     } catch (err: any) {
@@ -52,7 +54,7 @@ export default function LoginForm() {
       )}
 
       <Input
-        label="E-posta Adresiniz"
+        label="E-posta adresin"
         type="email"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
@@ -62,7 +64,7 @@ export default function LoginForm() {
       />
 
       <Input
-        label="Şifreniz"
+        label="Şifren"
         type="password"
         value={password}
         onChange={(e) => setPassword(e.target.value)}
@@ -71,12 +73,7 @@ export default function LoginForm() {
         disabled={loading}
       />
 
-      <Button
-        type="submit"
-        variant="gold"
-        className="w-full"
-        loading={loading}
-      >
+      <Button type="submit" variant="gold" className="w-full" loading={loading}>
         Giriş Yap
       </Button>
     </form>

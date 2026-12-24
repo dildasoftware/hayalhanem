@@ -45,7 +45,9 @@ export default function RegisterForm() {
       });
 
       if (authError) {
-        throw new Error('Hesabın oluşturuldu ama giriş yapılamadı. Giriş sayfasından tekrar dene.');
+        throw new Error(
+          'Hesabın oluşturuldu ama giriş yapılamadı. Giriş sayfasından tekrar dene.',
+        );
       }
 
       router.push('/dashboard');
@@ -66,7 +68,7 @@ export default function RegisterForm() {
       )}
 
       <Input
-        label="Adınız Soyadınız"
+        label="Adın soyadın"
         type="text"
         value={name}
         onChange={(e) => setName(e.target.value)}
@@ -76,7 +78,7 @@ export default function RegisterForm() {
       />
 
       <Input
-        label="E-posta Adresiniz"
+        label="E-posta adresin"
         type="email"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
@@ -86,7 +88,7 @@ export default function RegisterForm() {
       />
 
       <Input
-        label="Şifreniz"
+        label="Şifren"
         type="password"
         value={password}
         onChange={(e) => setPassword(e.target.value)}
@@ -96,7 +98,7 @@ export default function RegisterForm() {
       />
 
       <Input
-        label="Şifreniz (Tekrar)"
+        label="Şifren (tekrar)"
         type="password"
         value={confirmPassword}
         onChange={(e) => setConfirmPassword(e.target.value)}
@@ -105,12 +107,7 @@ export default function RegisterForm() {
         disabled={loading}
       />
 
-      <Button
-        type="submit"
-        variant="gold"
-        className="w-full"
-        loading={loading}
-      >
+      <Button type="submit" variant="gold" className="w-full" loading={loading}>
         Kayıt Ol
       </Button>
     </form>

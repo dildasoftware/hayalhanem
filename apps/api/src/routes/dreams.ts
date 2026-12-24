@@ -27,7 +27,7 @@ import {
   DreamListQuerySchema,
 } from '../utils/validators';
 import { logger } from '../utils/logger';
-import { sendFulfilledEmail } from '../services/mail/mailService';
+import { sendFulfilledEmail, sendWelcomeEmail } from '../services/mail/mailService';
 import type {
   Dream,
   Reminder,
@@ -79,7 +79,7 @@ router.post(
       // Kullanıcının plan limitini kontrol et
       const { data: userRecord, error: userError } = await supabaseAdmin
         .from('users')
-        .select('plan, dream_count')
+        .select('plan, dream_count, email, name')
         .eq('id', userId)
         .single();
 
@@ -179,6 +179,17 @@ router.post(
 
       // ✅ DÜZELTİLDİ: dream_count manuel güncellenmez.
       // DB trigger (fn_update_dream_count) INSERT'te otomatik artırır.
+
+      try {
+        await sendWelcomeEmail(
+          { email: userRecord.email, name: userRecord.name },
+          { id: insertedDream.id, title: insertedDream.title, sealedAt: insertedDream.created_at },
+          remindDates[0],
+        );
+      } catch (emailErr) {
+        logger.error('Failed to send welcome email', emailErr);
+        // Non-fatal — hayal kaydedildi
+      }
 
       logger.info('Dream created', {
         dreamId,
@@ -501,7 +512,7 @@ router.put(
           if (userRecord) {
             await sendFulfilledEmail(
               { email: userRecord.email, name: userRecord.name },
-              { title: dream.title, sealedAt: dream.created_at },
+              { id: dream.id, title: dream.title, sealedAt: dream.created_at },
               fulfilledAt!,
             );
           }

@@ -27,6 +27,7 @@ export interface Reminder {
   month_number: number;
   response: 'yes' | 'partial' | 'no' | 'no_response' | null;
   responded_at: string | null;
+  note: string | null;
   created_at: string;
 }
 

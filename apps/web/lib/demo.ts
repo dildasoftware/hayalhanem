@@ -1,0 +1,347 @@
+/**
+ * @module lib/demo
+ * Demo modunda API'nin yerine geçen küçük tarayıcı içi sunucu.
+ * Veriler yalnızca bu tarayıcıda (localStorage) tutulur; gerçek modda hiç çalışmaz.
+ */
+
+import {
+  computeStreak,
+  isIntentionDue,
+  type Dream,
+  type Intention,
+  type JournalEntry,
+  type Reminder,
+  type User,
+} from '@hayalhanem/shared';
+import { todayIstanbul } from './date';
+
+interface DemoDb {
+  user: User;
+  dreams: Dream[];
+  reminders: Reminder[];
+  intentions: Intention[];
+  journal: JournalEntry[];
+}
+
+const KEY = 'hayalhanem-demo-v1';
+const USER_ID = 'demo-user-id';
+const INSPIRATIONS = [
+  {
+    text: 'Kullarım sana beni sorduğunda, şüphesiz ben çok yakınım. Bana dua ettiğinde dua edenin duasına karşılık veririm.',
+    arabic_text:
+      'وَإِذَا سَأَلَكَ عِبَادِي عَنِّي فَإِنِّي قَرِيبٌ ۖ أُجِيبُ دَعْوَةَ الدَّاعِ إِذَا دَعَانِ',
+    source: 'Bakara Suresi, 186',
+  },
+  {
+    text: 'Şüphesiz zorlukla beraber kolaylık vardır.',
+    arabic_text: 'فَإِنَّ مَعَ الْعُسْرِ يُسْرًا',
+    source: 'İnşirah Suresi, 5',
+  },
+  {
+    text: 'Eğer şükrederseniz elbette size nimetimi artırırım.',
+    arabic_text: 'لَئِن شَكَرْتُمْ لَأَزِيدَنَّكُمْ',
+    source: 'İbrahim Suresi, 7',
+  },
+];
+
+class DemoError extends Error {}
+
+const uid = () => crypto.randomUUID();
+const addMonths = (iso: string, months: number) => {
+  const d = new Date(iso);
+  d.setMonth(d.getMonth() + months);
+  return d.toISOString();
+};
+
+function emptyDb(): DemoDb {
+  return {
+    user: {
+      id: USER_ID,
+      email: 'demo@example.com',
+      name: 'Demo Kullanıcı',
+      avatar_url: null,
+      // Tüm aralıklar denenebilsin
+      plan: 'flower',
+      plan_expires_at: null,
+      dream_count: 0,
+      timezone: 'Europe/Istanbul',
+      email_reminders: true,
+      created_at: new Date().toISOString(),
+      updated_at: null,
+    },
+    dreams: [],
+    reminders: [],
+    intentions: [],
+    journal: [],
+  };
+}
+
+let memory: DemoDb | null = null;
+
+function load(): DemoDb {
+  if (memory) return memory;
+  try {
+    const raw = localStorage.getItem(KEY);
+    memory = raw ? (JSON.parse(raw) as DemoDb) : emptyDb();
+  } catch {
+    memory = emptyDb();
+  }
+  return memory;
+}
+
+function save(db: DemoDb): void {
+  memory = db;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(db));
+  } catch {
+    // Depolama kapalıysa veriler sekme açık kaldığı sürece bellekte yaşar
+  }
+}
+
+function paginate<T>(rows: T[], params: URLSearchParams) {
+  const page = Number(params.get('page') ?? 1);
+  const limit = Number(params.get('limit') ?? 20);
+  return {
+    data: rows.slice((page - 1) * limit, page * limit),
+    total: rows.length,
+    page,
+    limit,
+    totalPages: Math.ceil(rows.length / limit),
+  };
+}
+
+function find<T extends { id: string }>(rows: T[], id: string, label: string): T {
+  const row = rows.find((r) => r.id === id);
+  if (!row) throw new DemoError(`${label} bulunamadı.`);
+  return row;
+}
+
+/** fetchApi ile aynı sözleşme: endpoint + fetch seçenekleri → API yanıtı. */
+export async function demoApi(
+  endpoint: string,
+  options: RequestInit = {},
+): Promise<unknown> {
+  await new Promise((r) => setTimeout(r, 150));
+
+  const [path, query = ''] = endpoint.split('?');
+  const params = new URLSearchParams(query);
+  const body = options.body ? JSON.parse(options.body as string) : {};
+  const [, resource, id, action] = path.split('/');
+  const route = `${options.method ?? 'GET'} ${resource}`;
+  const db = load();
+  const today = todayIstanbul();
+  const now = new Date().toISOString();
+  const ok = (data?: unknown) => {
+    save(db);
+    return { success: true, data };
+  };
+
+  switch (route) {
+    case 'GET dreams': {
+      if (id === 'stats') {
+        const count = (s: string) => db.dreams.filter((d) => d.status === s).length;
+        const upcoming = db.dreams
+          .filter(
+            (d) => d.status === 'active' && d.next_remind_at && d.next_remind_at > now,
+          )
+          .map((d) => d.next_remind_at!)
+          .sort();
+        return ok({
+          totalDreams: db.dreams.length,
+          activeDreams: count('active'),
+          fulfilledDreams: count('fulfilled'),
+          abandonedDreams: count('abandoned'),
+          fulfilledRate: db.dreams.length
+            ? Math.round((count('fulfilled') / db.dreams.length) * 100)
+            : 0,
+          nextReminder: upcoming[0] ?? null,
+          streakDays: 0,
+        });
+      }
+      if (id) {
+        const dream = find(db.dreams, id, 'Hayal');
+        return ok({ ...dream, reminders: db.reminders.filter((r) => r.dream_id === id) });
+      }
+      const status = params.get('status');
+      return {
+        success: true,
+        ...paginate(
+          db.dreams.filter((d) => !status || d.status === status),
+          params,
+        ),
+      };
+    }
+    case 'POST dreams': {
+      const intervals: number[] = [...body.remind_intervals].sort((a, b) => a - b);
+      const dates = intervals.map((m) => addMonths(now, m));
+      const dream: Dream = {
+        id: uid(),
+        user_id: USER_ID,
+        title: body.title,
+        content: body.content,
+        category: body.category,
+        remind_intervals: intervals,
+        remind_at: dates,
+        next_remind_at: dates[0],
+        reminded_count: 0,
+        status: 'active',
+        fulfilled_at: null,
+        is_private: true,
+        tags: [],
+        created_at: now,
+      };
+      db.dreams.unshift(dream);
+      db.reminders.push(
+        ...intervals.map((m, i) => ({
+          id: uid(),
+          dream_id: dream.id,
+          user_id: USER_ID,
+          scheduled_at: dates[i],
+          sent_at: null,
+          month_number: m,
+          response: null,
+          responded_at: null,
+          note: null,
+          created_at: now,
+        })),
+      );
+      return ok(dream);
+    }
+    case 'PUT dreams': {
+      if (action !== 'fulfill') break;
+      const dream = find(db.dreams, id, 'Hayal');
+      if (dream.status !== 'active')
+        throw new DemoError('Bu hayale artık yanıt verilemez.');
+      if (body.response === 'yes') {
+        dream.status = 'fulfilled';
+        dream.fulfilled_at = now;
+      }
+      const pending = db.reminders.find((r) => r.dream_id === id && !r.response);
+      if (pending)
+        Object.assign(pending, {
+          response: body.response,
+          responded_at: now,
+          note: body.note ?? null,
+        });
+      return ok(dream);
+    }
+    case 'DELETE dreams':
+      find(db.dreams, id, 'Hayal').status = 'abandoned';
+      db.reminders = db.reminders.filter((r) => r.dream_id !== id || r.sent_at);
+      return ok();
+
+    case 'GET intentions':
+      return ok(
+        db.intentions.map((i) => {
+          const dates = new Set(
+            db.journal.filter((e) => e.intention_id === i.id).map((e) => e.entry_date),
+          );
+          return {
+            ...i,
+            due_today: i.is_active && isIntentionDue(i, today),
+            done_today: dates.has(today),
+            streak: computeStreak(i, dates, today),
+          };
+        }),
+      );
+    case 'POST intentions': {
+      const intention: Intention = {
+        note: null,
+        weekday: null,
+        month_day: null,
+        email_prompt: true,
+        ...body,
+        id: uid(),
+        user_id: USER_ID,
+        is_active: true,
+        created_at: now,
+      };
+      db.intentions.push(intention);
+      return ok(intention);
+    }
+    case 'PATCH intentions':
+      return ok(Object.assign(find(db.intentions, id, 'Niyet'), body));
+    case 'DELETE intentions':
+      db.intentions = db.intentions.filter((i) => i.id !== id);
+      db.journal.forEach((e) => {
+        if (e.intention_id === id) e.intention_id = null;
+      });
+      return ok();
+
+    case 'GET journal': {
+      const rows = [...db.journal]
+        .sort(
+          (a, b) =>
+            b.entry_date.localeCompare(a.entry_date) ||
+            b.created_at.localeCompare(a.created_at),
+        )
+        .map((e) => {
+          const intention = db.intentions.find((i) => i.id === e.intention_id);
+          return { ...e, intention: intention ? { title: intention.title } : null };
+        });
+      return { success: true, ...paginate(rows, params) };
+    }
+    case 'POST journal': {
+      const date = body.entry_date ?? today;
+      if (
+        body.intention_id &&
+        db.journal.some(
+          (e) => e.intention_id === body.intention_id && e.entry_date === date,
+        )
+      ) {
+        throw new DemoError(
+          'Bu niyet için o güne zaten yazdın. Mevcut yazını düzenleyebilirsin.',
+        );
+      }
+      const entry: JournalEntry = {
+        id: uid(),
+        user_id: USER_ID,
+        intention_id: body.intention_id ?? null,
+        entry_date: date,
+        content: body.content,
+        created_at: now,
+        updated_at: null,
+      };
+      db.journal.push(entry);
+      return ok(entry);
+    }
+    case 'PUT journal':
+      return ok(
+        Object.assign(find(db.journal, id, 'Yazı'), {
+          content: body.content,
+          updated_at: now,
+        }),
+      );
+    case 'DELETE journal':
+      db.journal = db.journal.filter((e) => e.id !== id);
+      return ok();
+
+    case 'GET inspirations': {
+      const index =
+        id === 'random'
+          ? Math.floor(Math.random() * INSPIRATIONS.length)
+          : Number(today.slice(-2)) % INSPIRATIONS.length;
+      const inspiration = {
+        id: String(index),
+        source_type: 'quran',
+        ...INSPIRATIONS[index],
+      };
+      return ok(
+        id === 'random'
+          ? inspiration
+          : { id: today, date: today, inspiration_id: inspiration.id, inspiration },
+      );
+    }
+
+    case 'GET auth':
+      if (id === 'me') return ok(db.user);
+      if (id === 'export') return ok({ exported_at: now, ...db });
+      break;
+    case 'PUT auth':
+      return ok(Object.assign(db.user, body));
+    case 'DELETE auth':
+      save(emptyDb());
+      return { success: true };
+  }
+  throw new DemoError('Bu işlem demo modunda kullanılamıyor.');
+}

@@ -4,7 +4,7 @@ jest.mock('resend', () => ({ Resend: jest.fn(() => ({ emails: { send } })) }));
 import * as mail from '../src/services/mail/mailService';
 
 const user = { email: 'a@example.com', name: 'Ayşe <b>' };
-const dream = { title: 'Gizli $& hayalim', sealedAt: '2026-01-10T09:00:00Z' };
+const dream = { id: 'd1', title: 'Gizli $& hayalim', sealedAt: '2026-01-10T09:00:00Z' };
 
 beforeEach(() => send.mockReset().mockResolvedValue({ data: { id: '1' }, error: null }));
 
@@ -24,18 +24,28 @@ test.each(cases)('%s: alanlar dolu, başlık yalnızca içeride', async (_name, 
   expect(html).toContain('Gizli $&amp; hayalim');
   expect(html).toContain('Ayşe &lt;b&gt;');
   expect(subject).not.toContain('hayalim');
-  const preheader = html.slice(html.indexOf('<!-- Preheader -->'), html.indexOf('<table'));
+  const preheader = html.slice(
+    html.indexOf('<!-- Preheader -->'),
+    html.indexOf('<table'),
+  );
   expect(preheader).not.toContain('hayalim');
 });
 
 test('haftalık ve yenileme şablonları da eksiksiz dolar', async () => {
-  await mail.sendWeeklyEmail(user, { text: 't', source: 's' }, { total: 1, fulfilled: 0, ongoing: 1, waiting: 0 });
+  await mail.sendWeeklyEmail(
+    user,
+    { text: 't', source: 's' },
+    { total: 1, fulfilled: 0, ongoing: 1, waiting: 0 },
+  );
   await mail.sendRenewalEmail(user, { plan: 'oak', end_date: '2027-01-01T00:00:00Z' });
   for (const [payload] of send.mock.calls) expect(payload.html).not.toMatch(/\{\{/);
   expect(send.mock.calls[1][0].html).toContain('Meşe');
 });
 
 test('Resend hata dönerse sessizce geçilmez', async () => {
-  send.mockResolvedValue({ data: null, error: { name: 'rate_limit_exceeded', message: 'yavaş' } });
+  send.mockResolvedValue({
+    data: null,
+    error: { name: 'rate_limit_exceeded', message: 'yavaş' },
+  });
   await expect(mail.sendReminderEmail(user, dream, 1)).rejects.toThrow('yavaş');
 });

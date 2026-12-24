@@ -60,15 +60,14 @@ function createDemoClient() {
         error: null,
       }),
       onAuthStateChange: (cb: (event: string, session: unknown) => void) => {
-        setTimeout(
-          () => cb('SIGNED_IN', demoSession),
-          100,
-        );
+        setTimeout(() => cb('SIGNED_IN', demoSession), 100);
         return {
           data: { subscription: { unsubscribe: () => {} } },
         };
       },
       signOut: async () => ({ error: null }),
+      resetPasswordForEmail: async () => ({ data: {}, error: null }),
+      updateUser: async () => ({ data: { user: demoSession.user }, error: null }),
       signInWithPassword: async () => ({
         data: { session: demoSession, user: demoSession.user },
         error: null,

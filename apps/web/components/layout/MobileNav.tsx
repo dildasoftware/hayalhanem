@@ -3,11 +3,18 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
+import { NAV_LINKS } from '../../lib/constants';
 
 /**
  * Mobile navigation drawer with Framer Motion slide-in
  */
-export default function MobileNav() {
+export default function MobileNav({
+  isLoggedIn,
+  onSignOut,
+}: {
+  isLoggedIn: boolean;
+  onSignOut: () => void;
+}) {
   const [isOpen, setIsOpen] = useState(false);
 
   // Close on escape key
@@ -69,10 +76,9 @@ export default function MobileNav() {
   };
 
   const navLinks = [
-    { href: '/', label: 'Ana Sayfa' },
-    { href: '/hayal-yaz', label: 'Hayal Yaz' },
-    { href: '/ilham', label: 'İlham' },
-    { href: '/abonelik', label: 'Abonelik' },
+    { href: '/', label: 'Ana sayfa' },
+    ...NAV_LINKS,
+    ...(isLoggedIn ? [{ href: '/ayarlar', label: 'Ayarlar' }] : []),
   ];
 
   return (
@@ -81,7 +87,8 @@ export default function MobileNav() {
       <button
         onClick={toggleMenu}
         className="relative z-50 p-2 text-surface focus:outline-none"
-        aria-label="Menüyü Aç"
+        aria-label={isOpen ? 'Menüyü kapat' : 'Menüyü aç'}
+        aria-expanded={isOpen}
       >
         <div className="flex flex-col items-center justify-center w-6 h-6 gap-1.5">
           <motion.span
@@ -150,20 +157,34 @@ export default function MobileNav() {
                 exit="closed"
                 className="mt-12 flex flex-col gap-4"
               >
-                <Link
-                  href="/giris"
-                  onClick={() => setIsOpen(false)}
-                  className="w-full text-center py-2 text-surface/80 hover:text-surface transition-colors"
-                >
-                  Giriş Yap
-                </Link>
-                <Link
-                  href="/kayit"
-                  onClick={() => setIsOpen(false)}
-                  className="w-full text-center py-2 bg-accent text-primary rounded-full font-medium hover:bg-accent/90 transition-colors"
-                >
-                  Kayıt Ol
-                </Link>
+                {isLoggedIn ? (
+                  <button
+                    onClick={() => {
+                      setIsOpen(false);
+                      onSignOut();
+                    }}
+                    className="w-full py-2 text-left text-surface/80 hover:text-surface"
+                  >
+                    Çıkış
+                  </button>
+                ) : (
+                  <>
+                    <Link
+                      href="/giris"
+                      onClick={() => setIsOpen(false)}
+                      className="w-full text-center py-2 text-surface/80 hover:text-surface transition-colors"
+                    >
+                      Giriş Yap
+                    </Link>
+                    <Link
+                      href="/kayit"
+                      onClick={() => setIsOpen(false)}
+                      className="w-full text-center py-2 bg-accent text-primary rounded-full font-medium hover:bg-accent/90 transition-colors"
+                    >
+                      Kayıt Ol
+                    </Link>
+                  </>
+                )}
               </motion.div>
             </motion.div>
           </>

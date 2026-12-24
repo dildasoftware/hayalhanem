@@ -1,25 +1,30 @@
 /**
  * Islamic geometric pattern background component
  */
-export default function GeometricPattern({ 
-  className = "absolute inset-0 w-full h-full",
+export default function GeometricPattern({
+  className = 'absolute inset-0 w-full h-full',
   opacity = 0.05,
-  color = "currentColor"
-}: { 
+  color = 'currentColor',
+}: {
   className?: string;
   opacity?: number;
   color?: string;
 }) {
   return (
-    <svg 
-      className={className} 
-      xmlns="http://www.w3.org/2000/svg" 
-      width="100%" 
-      height="100%" 
+    <svg
+      className={className}
+      xmlns="http://www.w3.org/2000/svg"
+      width="100%"
+      height="100%"
       style={{ opacity }}
     >
       <defs>
-        <pattern id="islamic-pattern" width="80" height="80" patternUnits="userSpaceOnUse">
+        <pattern
+          id="islamic-pattern"
+          width="80"
+          height="80"
+          patternUnits="userSpaceOnUse"
+        >
           <g stroke={color} strokeWidth="1" fill="none">
             {/* 8-point star base */}
             <path d="M40,0 L50,15 L65,15 L65,30 L80,40 L65,50 L65,65 L50,65 L40,80 L30,65 L15,65 L15,50 L0,40 L15,30 L15,15 L30,15 Z" />

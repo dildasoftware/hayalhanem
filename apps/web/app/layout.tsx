@@ -22,9 +22,7 @@ export const metadata: Metadata = {
   authors: [{ name: 'HayalHanem' }],
   creator: 'HayalHanem',
   publisher: 'HayalHanem',
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_APP_URL ?? 'https://hayalhanem.com'
-  ),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? 'https://hayalhanem.com'),
   openGraph: {
     type: 'website',
     locale: 'tr_TR',

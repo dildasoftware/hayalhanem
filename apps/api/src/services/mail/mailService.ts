@@ -32,7 +32,10 @@ export type TemplateName =
   | 'mail_reminder_1y'
   | 'mail_fulfilled'
   | 'mail_weekly'
-  | 'mail_renewal';
+  | 'mail_renewal'
+  | 'mail_intentions';
+
+const url = (pathname: string): string => new URL(pathname, env.APP_URL).toString();
 
 const REMINDER_TEMPLATES: Record<number, TemplateName> = {
   1: 'mail_reminder_1m',
@@ -54,13 +57,11 @@ function escapeHtml(text: string): string {
  * Şablondaki {{degisken}} alanlarını HTML-escape ederek doldurur.
  * Karşılığı olmayan alan kalırsa hata fırlatır; kullanıcıya "{{name}}" yazan mail gitmez.
  */
-export function renderTemplate(
-  name: TemplateName,
-  vars: Record<string, string>,
-): string {
+export function renderTemplate(name: TemplateName, vars: Record<string, string>): string {
   const html = fs.readFileSync(path.join(TEMPLATES_DIR, `${name}.html`), 'utf-8');
+  const values: Record<string, string> = { settingsUrl: url('/ayarlar'), ...vars };
   return html.replace(/\{\{(\w+)\}\}/g, (_match, key: string) => {
-    const value = vars[key];
+    const value = values[key];
     if (value === undefined) {
       throw new Error(`E-posta şablonu ${name}: "${key}" değişkeni eksik`);
     }
@@ -96,7 +97,6 @@ async function deliver(
   logger.info('Email sent', { subject, resendId: data?.id });
 }
 
-const url = (pathname: string): string => new URL(pathname, env.APP_URL).toString();
 const date = (value: string | Date): string => formatDateTr(value, env.CRON_TIMEZONE);
 
 interface EmailUser {
@@ -105,6 +105,7 @@ interface EmailUser {
 }
 
 interface EmailDream {
+  id: string;
   title: string;
   /** Mühürlenme tarihi (dreams.created_at) */
   sealedAt: string;
@@ -145,7 +146,7 @@ export async function sendReminderEmail(
     dreamTitle: dream.title,
     sealDate: date(dream.sealedAt),
     anniversaryDate: date(new Date()),
-    dreamUrl: url('/dashboard'),
+    dreamUrl: url(`/hayal/${dream.id}`),
   });
   const period = monthNumber === 12 ? '1 yıl' : `${monthNumber} ay`;
   await deliver(
@@ -172,6 +173,23 @@ export async function sendFulfilledEmail(
     newDreamUrl: url('/hayal-yaz'),
   });
   await deliver(user.email, 'Maşallah, hayalin gerçekleşti! 🌟', html);
+}
+
+/** O gün sırası gelen niyetlerin hatırlatması; kullanıcı başına tek e-posta. */
+export async function sendIntentionEmail(
+  user: EmailUser,
+  intentionTitles: string[],
+  day: { hijri: string; holyDay: string | null },
+  idempotencyKey: string,
+): Promise<void> {
+  const html = renderTemplate('mail_intentions', {
+    name: user.name,
+    email: user.email,
+    hijriDate: day.holyDay ? `${day.hijri} · ${day.holyDay}` : day.hijri,
+    intentions: intentionTitles.map((t) => `• ${t}`).join('\n'),
+    journalUrl: url('/gunluk'),
+  });
+  await deliver(user.email, 'Bugünkü niyetin seni bekliyor 🌙', html, idempotencyKey);
 }
 
 /** Haftalık Cuma özeti (cron'u henüz yok). */

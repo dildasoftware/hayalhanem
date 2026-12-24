@@ -13,6 +13,7 @@ let db;
 const SUPABASE_BOOTSTRAP = `
   CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;
   CREATE SCHEMA auth;
+  CREATE TABLE auth.users (id uuid PRIMARY KEY);
   CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS
     $$ SELECT nullif(current_setting('test.uid', true), '')::uuid $$;
   CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$ SELECT '{}'::jsonb $$;
@@ -35,7 +36,8 @@ before(async () => {
   await db.exec(SUPABASE_BOOTSTRAP);
   await db.exec(sql('schema.sql'));
   await db.exec(sql('seed.sql'));
-  await db.exec(`INSERT INTO users (id, email, name) VALUES
+  await db.exec(`INSERT INTO auth.users VALUES ('${USER}'), ('${OTHER}');
+    INSERT INTO users (id, email, name) VALUES
     ('${USER}', 'a@example.com', 'A'), ('${OTHER}', 'b@example.com', 'B');
     INSERT INTO dreams (user_id, title, content) VALUES
     ('${USER}', 'Benim', 'x'), ('${OTHER}', 'Onun', 'y');`);
@@ -48,13 +50,19 @@ test('şema ve seed temiz veritabanına kurulur', async () => {
 
 test('kullanıcı kendi planını veya sayacını değiştiremez', async () => {
   await assert.rejects(as(USER, `UPDATE users SET plan = 'oak'`), /permission denied/);
-  await assert.rejects(as(USER, `UPDATE users SET dream_count = -99`), /permission denied/);
+  await assert.rejects(
+    as(USER, `UPDATE users SET dream_count = -99`),
+    /permission denied/,
+  );
 });
 
 test('kullanıcı adını değiştirebilir, yalnızca kendininkini', async () => {
   await as(USER, `UPDATE users SET name = 'Yeni'`);
   const { rows } = await db.query('SELECT name FROM users ORDER BY email');
-  assert.deepEqual(rows.map((r) => r.name), ['Yeni', 'B']);
+  assert.deepEqual(
+    rows.map((r) => r.name),
+    ['Yeni', 'B'],
+  );
 });
 
 test('plan limitini atlatan doğrudan hayal ekleme kapalı', async () => {
@@ -67,4 +75,29 @@ test('plan limitini atlatan doğrudan hayal ekleme kapalı', async () => {
 test('kullanıcı yalnızca kendi hayalini görür', async () => {
   const { rows } = await as(USER, 'SELECT title FROM dreams');
   assert.deepEqual(rows, [{ title: 'Benim' }]);
+});
+
+test('niyet zamanlaması tutarsız olamaz', async () => {
+  const insert = (cols, vals) =>
+    db.query(
+      `INSERT INTO intentions (user_id, title, ${cols}) VALUES ('${USER}', 't', ${vals})`,
+    );
+  await insert('schedule', `'daily'`);
+  await insert('schedule, weekday', `'weekly', 5`);
+  await assert.rejects(insert('schedule', `'weekly'`), /intentions_schedule_fields/);
+  await assert.rejects(
+    insert('schedule, month_day', `'daily', 3`),
+    /intentions_schedule_fields/,
+  );
+});
+
+test('hesap silinince kişisel verinin tamamı silinir', async () => {
+  await db.exec(`INSERT INTO journal_entries (user_id, entry_date, content)
+    VALUES ('${USER}', '2027-01-01', 'gizli')`);
+  await db.exec(`DELETE FROM auth.users WHERE id = '${USER}'`);
+  for (const table of ['users', 'dreams', 'reminders', 'intentions', 'journal_entries']) {
+    const col = table === 'users' ? 'id' : 'user_id';
+    const { rows } = await db.query(`SELECT 1 FROM ${table} WHERE ${col} = '${USER}'`);
+    assert.equal(rows.length, 0, table);
+  }
 });

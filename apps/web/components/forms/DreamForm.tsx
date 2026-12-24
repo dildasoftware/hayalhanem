@@ -1,23 +1,18 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { DREAM_CATEGORY_LABELS, DreamCategory } from '@hayalhanem/shared';
+import { DREAM_CATEGORY_LABELS, DreamCategory, PLAN_LIMITS } from '@hayalhanem/shared';
 import Input from '../ui/Input';
 import Button from '../ui/Button';
 import SealAnimation from '../animations/SealAnimation';
-import { createDream } from '../../lib/api';
-import { isDemoMode } from '../../lib/supabase';
+import { createDream, getCurrentUser } from '../../lib/api';
+import { errorMessage } from '../../hooks/useLoad';
 
 /**
  * Çok adımlı hayal oluşturma formu.
- *
- * Düzeltmeler:
- * - ✅ API hata yönetimi: kullanıcıya anlamlı hata mesajı gösteriliyor
- * - ✅ Plan limiti dolduğunda kullanıcı bilgilendiriliyor
- * - ✅ supabase importu kaldırıldı — createDream() api.ts üzerinden çağrılıyor
- * - ✅ Demo modunda API çağrısı atlanıyor (gerçek modda zorunlu)
  */
 export default function DreamForm() {
   const router = useRouter();
@@ -29,7 +24,17 @@ export default function DreamForm() {
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [category, setCategory] = useState<DreamCategory>('diger');
-  const [intervals, setIntervals] = useState<number[]>([1, 3]);
+  const [intervals, setIntervals] = useState<number[]>([1]);
+  const [allowed, setAllowed] = useState<number[]>(PLAN_LIMITS.free.reminderIntervals);
+
+  useEffect(() => {
+    getCurrentUser()
+      .then(({ data }) => {
+        if (data) setAllowed(PLAN_LIMITS[data.plan].reminderIntervals);
+      })
+      // Plan okunamazsa ücretsiz aralıklar gösterilir; kaydederken API yine denetler
+      .catch(() => undefined);
+  }, []);
 
   const intervalOptions = [
     { value: 1, label: '1 Ay Sonra' },
@@ -40,9 +45,7 @@ export default function DreamForm() {
 
   const toggleInterval = (value: number) => {
     setIntervals((prev) =>
-      prev.includes(value)
-        ? prev.filter((i) => i !== value)
-        : [...prev, value],
+      prev.includes(value) ? prev.filter((i) => i !== value) : [...prev, value],
     );
   };
 
@@ -53,18 +56,6 @@ export default function DreamForm() {
     setError(null);
 
     try {
-      if (isDemoMode) {
-        // Demo modunda gerçek API çağrısı yapılmaz
-        setSealed(true);
-        setTimeout(() => {
-          router.push('/dashboard');
-          router.refresh();
-        }, 3500);
-        return;
-      }
-
-      // ✅ DÜZELTİLDİ: api.ts wrapper kullanılıyor
-      // Hata API'den geliyorsa kullanıcıya gösteriliyor
       await createDream({
         title,
         content,
@@ -79,12 +70,7 @@ export default function DreamForm() {
         router.refresh();
       }, 3500);
     } catch (err: unknown) {
-      // ✅ DÜZELTİLDİ: Hata yutulmuyor — kullanıcıya gösteriliyor
-      const message =
-        err instanceof Error
-          ? err.message
-          : 'Hayal mühürlenirken bir hata oluştu. Lütfen tekrar deneyin.';
-      setError(message);
+      setError(errorMessage(err));
       setLoading(false);
     }
   };
@@ -99,7 +85,6 @@ export default function DreamForm() {
 
   return (
     <div className="max-w-2xl mx-auto w-full">
-      {/* ✅ Hata mesajı göster */}
       {error && (
         <motion.div
           initial={{ opacity: 0, y: -10 }}
@@ -127,40 +112,38 @@ export default function DreamForm() {
               label="Hayalinin Başlığı"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
+              maxLength={200}
               placeholder="Örn: Kendi işimi kurmak, Kabe'ye gitmek..."
               className="text-lg"
             />
 
             <div className="space-y-2">
-              <label className="text-sm font-medium text-surface/70">
-                Kategori
-              </label>
+              <label className="text-sm font-medium text-surface/70">Kategori</label>
               <div className="flex flex-wrap gap-2">
-                {(
-                  Object.entries(DREAM_CATEGORY_LABELS) as [
-                    DreamCategory,
-                    string,
-                  ][]
-                ).map(([key, label]) => (
-                  <button
-                    key={key}
-                    onClick={() => setCategory(key)}
-                    className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
-                      category === key
-                        ? 'bg-accent text-primary'
-                        : 'bg-white/5 text-surface/70 hover:bg-white/10'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
+                {(Object.entries(DREAM_CATEGORY_LABELS) as [DreamCategory, string][]).map(
+                  ([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={category === key}
+                      onClick={() => setCategory(key)}
+                      className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
+                        category === key
+                          ? 'bg-accent text-primary'
+                          : 'bg-white/5 text-surface/70 hover:bg-white/10'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ),
+                )}
               </div>
             </div>
 
             <Button
               variant="gold"
               onClick={() => setStep(2)}
-              disabled={!title}
+              disabled={!title.trim()}
               className="w-full mt-8"
             >
               Devam Et
@@ -182,28 +165,26 @@ export default function DreamForm() {
 
             <div className="space-y-2">
               <textarea
+                aria-label="Gelecekteki sana mesajın"
+                maxLength={5000}
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
                 placeholder="Bu hayali neden istiyorsun? Gerçekleştiğinde nasıl hissedeceksin? Gelecekteki sana umut dolu sözler yaz..."
                 className="w-full h-64 p-4 rounded-xl bg-white/5 border border-white/10 text-surface placeholder:text-surface/30 focus:outline-none focus:border-accent/50 focus:ring-1 focus:ring-accent/50 resize-none font-crimson text-lg"
               />
               <p className="text-right text-xs text-surface/40">
-                {content.length} karakter
+                {content.length} / 5000 · en az 10 karakter
               </p>
             </div>
 
             <div className="flex gap-4">
-              <Button
-                variant="ghost"
-                onClick={() => setStep(1)}
-                className="w-1/3"
-              >
+              <Button variant="ghost" onClick={() => setStep(1)} className="w-1/3">
                 Geri
               </Button>
               <Button
                 variant="gold"
                 onClick={() => setStep(3)}
-                disabled={!content || content.length < 10}
+                disabled={!content || content.trim().length < 10}
                 className="w-2/3"
               >
                 Son Adım
@@ -231,8 +212,11 @@ export default function DreamForm() {
               {intervalOptions.map((opt) => (
                 <button
                   key={opt.value}
+                  type="button"
+                  aria-pressed={intervals.includes(opt.value)}
+                  disabled={!allowed.includes(opt.value)}
                   onClick={() => toggleInterval(opt.value)}
-                  className={`p-4 rounded-xl border flex items-center justify-between transition-all ${
+                  className={`p-4 rounded-xl border flex items-center justify-between transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
                     intervals.includes(opt.value)
                       ? 'bg-accent/10 border-accent text-accent'
                       : 'bg-white/5 border-white/10 text-surface/70 hover:bg-white/10'
@@ -265,6 +249,17 @@ export default function DreamForm() {
                 </button>
               ))}
             </div>
+            {allowed.length < intervalOptions.length && (
+              <p className="text-surface/70 -mt-4">
+                Ücretsiz planda 1 ay sonrası için hatırlatma kurabilirsin.{' '}
+                <Link
+                  href="/abonelik"
+                  className="text-accent underline underline-offset-4"
+                >
+                  Diğer aralıklar için planlar
+                </Link>
+              </p>
+            )}
 
             <div className="flex gap-4">
               <Button

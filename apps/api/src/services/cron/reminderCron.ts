@@ -63,7 +63,8 @@ export async function processReminders(): Promise<void> {
           users (
             id,
             email,
-            name
+            name,
+            email_reminders
           )
         )
       `,
@@ -101,10 +102,16 @@ export async function processReminders(): Promise<void> {
             throw new Error('User not found for reminder');
           }
 
-          // Gönderim başarısızsa hata fırlar, sent_at yazılmaz ve yarın yeniden denenir
+          // E-postayı kapatan kullanıcının hatırlatması panelde görünür, mail gitmez
+        if (!user.email_reminders) {
+          await markSent(reminder.id, sentAt);
+          continue;
+        }
+
+        // Gönderim başarısızsa hata fırlar, sent_at yazılmaz ve yarın yeniden denenir
           await sendReminderEmail(
             { email: user.email, name: user.name },
-            { title: dream.title, sealedAt: dream.created_at },
+            { id: dream.id, title: dream.title, sealedAt: dream.created_at },
             reminder.month_number,
             `reminder-${reminder.id}`,
           );

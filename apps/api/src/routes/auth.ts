@@ -11,13 +11,16 @@
  * POST /logout    — mevcut oturumu sonlandır
  * GET  /me        — giriş yapmış kullanıcının profilini al
  * PUT  /profile   — kullanıcı profilini güncelle
+ * GET  /export    — kullanıcının tüm verisini indir (KVKK)
+ * DELETE /account — hesabı ve tüm veriyi kalıcı sil (KVKK)
  */
 
 import { Router, Request, Response } from 'express';
 import { supabaseAdmin, createAuthClient, authMiddleware } from '../middleware/auth';
 import { authRateLimiter } from '../middleware/rateLimiter';
-import { RegisterSchema, LoginSchema, UpdateProfileSchema } from '../utils/validators';
+import { RegisterSchema, LoginSchema, UpdateProfileSchema, DeleteAccountSchema } from '../utils/validators';
 import { logger } from '../utils/logger';
+import { asyncHandler, fetchAll, HttpError, parseBody } from '../utils/http';
 import type { ApiResponse, User } from '@hayalhanem/shared';
 
 const router = Router();
@@ -338,6 +341,68 @@ router.put(
       } satisfies ApiResponse);
     }
   },
+);
+
+// ─── GET /export ──────────────────────────────────────────────────────────────
+
+/** Kullanıcının kendi verisinin tamamını JSON olarak döner. */
+router.get(
+  '/export',
+  authMiddleware,
+  asyncHandler(async (req, res) => {
+    const userId = req.user!.id;
+    const owned = (table: string) =>
+      fetchAll((from, to) =>
+        supabaseAdmin.from(table).select('*').eq('user_id', userId).order('id').range(from, to),
+      );
+
+    const [profile, dreams, reminders, intentions, journal, subscriptions] = await Promise.all([
+      fetchAll((from, to) =>
+        supabaseAdmin.from('users').select('*').eq('id', userId).range(from, to),
+      ),
+      owned('dreams'),
+      owned('reminders'),
+      owned('intentions'),
+      owned('journal_entries'),
+      owned('subscriptions'),
+    ]);
+
+    res.json({
+      success: true,
+      data: {
+        exported_at: new Date().toISOString(),
+        profile: profile[0] ?? null,
+        dreams,
+        reminders,
+        intentions,
+        journal_entries: journal,
+        subscriptions,
+      },
+    } satisfies ApiResponse);
+  }),
+);
+
+// ─── DELETE /account ──────────────────────────────────────────────────────────
+
+/** Şifre doğrulanır, sonra auth kaydı silinir; profil ve veriler cascade ile gider. */
+router.delete(
+  '/account',
+  authRateLimiter,
+  authMiddleware,
+  asyncHandler(async (req, res) => {
+    const { password } = parseBody(DeleteAccountSchema, req);
+    const { error: passwordError } = await createAuthClient().auth.signInWithPassword({
+      email: req.user!.email!,
+      password,
+    });
+    if (passwordError) throw new HttpError(403, 'Şifre hatalı.');
+
+    const { error } = await supabaseAdmin.auth.admin.deleteUser(req.user!.id);
+    if (error) throw error;
+
+    logger.info('Account deleted', { userId: req.user!.id });
+    res.json({ success: true, message: 'Hesabın ve tüm verilerin silindi.' } satisfies ApiResponse);
+  }),
 );
 
 export default router;

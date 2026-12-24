@@ -17,6 +17,8 @@ export interface User {
   plan_expires_at: string | null;
   dream_count: number;
   timezone: string;
+  /** Hatırlatma ve niyet e-postaları gönderilsin mi */
+  email_reminders: boolean;
   created_at: string;
   updated_at: string | null;
 }
@@ -47,6 +49,8 @@ export interface LoginInput {
 /** Plan limits configuration */
 export const PLAN_LIMITS: Record<PlanType, {
   maxDreams: number;
+  /** Aynı anda aktif olabilecek tekrarlayan niyet sayısı */
+  maxIntentions: number;
   reminderIntervals: number[];
   weeklyEmail: boolean;
   shareCard: boolean;
@@ -56,6 +60,7 @@ export const PLAN_LIMITS: Record<PlanType, {
 }> = {
   free: {
     maxDreams: 3,
+    maxIntentions: 3,
     reminderIntervals: [1],
     weeklyEmail: false,
     shareCard: false,
@@ -65,6 +70,7 @@ export const PLAN_LIMITS: Record<PlanType, {
   },
   flower: {
     maxDreams: Infinity,
+    maxIntentions: Infinity,
     reminderIntervals: [1, 3, 6, 12],
     weeklyEmail: true,
     shareCard: true,
@@ -74,6 +80,7 @@ export const PLAN_LIMITS: Record<PlanType, {
   },
   oak: {
     maxDreams: Infinity,
+    maxIntentions: Infinity,
     reminderIntervals: [1, 3, 6, 12],
     weeklyEmail: true,
     shareCard: true,

@@ -49,7 +49,7 @@ export default function AbonelikPage() {
 
       // Show Iyzico checkout form
       setCheckoutHtml(data.checkoutFormContent);
-      
+
       // Iyzico requires appending its script to the document to render correctly
       setTimeout(() => {
         const iyzicoDiv = document.getElementById('iyzi-payment-container');
@@ -64,7 +64,6 @@ export default function AbonelikPage() {
           }
         }
       }, 100);
-
     } catch (err: any) {
       console.error(err);
       setError(err.message || 'Ödeme formu oluşturulurken bir hata oluştu.');
@@ -76,28 +75,43 @@ export default function AbonelikPage() {
   return (
     <div className="container mx-auto px-4 py-12 max-w-5xl">
       <div className="text-center mb-16">
-        <h1 className="text-4xl md:text-5xl font-playfair font-bold text-accent mb-6">Abonelik Planları</h1>
+        <h1 className="text-4xl md:text-5xl font-playfair font-bold text-accent mb-6">
+          Abonelik Planları
+        </h1>
         <p className="text-surface/70 font-crimson text-xl max-w-2xl mx-auto">
-          HayalHanem ile geleceğe bıraktığınız izleri zenginleştirin. 
-          Daha fazla özellik ve imkanla kendi yolculuğunuza yatırım yapın.
+          HayalHanem ile geleceğe bıraktığınız izleri zenginleştirin. Daha fazla özellik
+          ve imkanla kendi yolculuğunuza yatırım yapın.
         </p>
 
         {/* Toggle Billing Cycle */}
         <div className="flex items-center justify-center gap-4 mt-10">
-          <span className={`font-medium transition-colors ${billingCycle === 'monthly' ? 'text-accent' : 'text-surface/50'}`}>Aylık</span>
-          <button 
-            onClick={() => setBillingCycle(prev => prev === 'monthly' ? 'yearly' : 'monthly')}
+          <span
+            className={`font-medium transition-colors ${billingCycle === 'monthly' ? 'text-accent' : 'text-surface/50'}`}
+          >
+            Aylık
+          </span>
+          <button
+            onClick={() =>
+              setBillingCycle((prev) => (prev === 'monthly' ? 'yearly' : 'monthly'))
+            }
             className="w-16 h-8 bg-white/10 rounded-full relative transition-colors focus:outline-none focus:ring-2 focus:ring-accent/50"
           >
-            <motion.div 
+            <motion.div
               className="w-6 h-6 bg-accent rounded-full absolute top-1"
               initial={false}
-              animate={{ left: billingCycle === 'yearly' ? 'calc(100% - 1.75rem)' : '0.25rem' }}
-              transition={{ type: "spring", stiffness: 500, damping: 30 }}
+              animate={{
+                left: billingCycle === 'yearly' ? 'calc(100% - 1.75rem)' : '0.25rem',
+              }}
+              transition={{ type: 'spring', stiffness: 500, damping: 30 }}
             />
           </button>
-          <span className={`font-medium flex items-center gap-2 transition-colors ${billingCycle === 'yearly' ? 'text-accent' : 'text-surface/50'}`}>
-            Yıllık <span className="text-xs bg-green-500/20 text-green-400 px-2 py-0.5 rounded-full">%20 İndirim</span>
+          <span
+            className={`font-medium flex items-center gap-2 transition-colors ${billingCycle === 'yearly' ? 'text-accent' : 'text-surface/50'}`}
+          >
+            Yıllık{' '}
+            <span className="text-xs bg-green-500/20 text-green-400 px-2 py-0.5 rounded-full">
+              %20 İndirim
+            </span>
           </span>
         </div>
       </div>
@@ -111,17 +125,24 @@ export default function AbonelikPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
         {/* Flower Plan */}
         <div className="bg-white/5 border border-white/10 rounded-3xl p-8 relative hover:border-accent/30 transition-all">
-          <h3 className="text-2xl font-playfair font-bold text-surface mb-2">{PLAN_PRICING.flower.nameTr} Planı</h3>
+          <h3 className="text-2xl font-playfair font-bold text-surface mb-2">
+            {PLAN_PRICING.flower.nameTr} Planı
+          </h3>
           <div className="mb-6">
             <span className="text-4xl font-playfair font-bold text-accent">
-              ₺{billingCycle === 'yearly' ? (PLAN_PRICING.flower.yearly / 12).toFixed(2) : PLAN_PRICING.flower.monthly}
+              ₺
+              {billingCycle === 'yearly'
+                ? (PLAN_PRICING.flower.yearly / 12).toFixed(2)
+                : PLAN_PRICING.flower.monthly}
             </span>
             <span className="text-surface/50 font-crimson text-lg"> / ay</span>
             {billingCycle === 'yearly' && (
-              <div className="text-sm text-surface/50 mt-1">Yıllık tek çekim: ₺{PLAN_PRICING.flower.yearly}</div>
+              <div className="text-sm text-surface/50 mt-1">
+                Yıllık tek çekim: ₺{PLAN_PRICING.flower.yearly}
+              </div>
             )}
           </div>
-          
+
           <ul className="space-y-4 mb-8 font-crimson text-lg text-surface/80">
             <li className="flex items-center gap-3">
               <span className="text-accent">✓</span> Sınırsız hayal mühürleme
@@ -130,7 +151,8 @@ export default function AbonelikPage() {
               <span className="text-accent">✓</span> Haftalık "İlham" e-postaları
             </li>
             <li className="flex items-center gap-3">
-              <span className="text-accent">✓</span> Paylaşılabilir Dijital Tebrik Kartları
+              <span className="text-accent">✓</span> Paylaşılabilir Dijital Tebrik
+              Kartları
             </li>
             <li className="flex items-center gap-3">
               <span className="text-accent">✓</span> Reklamsız deneyim
@@ -143,8 +165,8 @@ export default function AbonelikPage() {
             </li>
           </ul>
 
-          <Button 
-            variant="ghost" 
+          <Button
+            variant="ghost"
             className="w-full border-accent text-accent hover:bg-accent hover:text-primary"
             onClick={() => handleSubscribe('flower')}
             loading={loadingPlan === 'flower'}
@@ -159,17 +181,24 @@ export default function AbonelikPage() {
           <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-accent text-primary px-4 py-1 rounded-full text-sm font-bold uppercase tracking-widest">
             En Popüler
           </div>
-          <h3 className="text-2xl font-playfair font-bold text-surface mb-2">{PLAN_PRICING.oak.nameTr} Planı</h3>
+          <h3 className="text-2xl font-playfair font-bold text-surface mb-2">
+            {PLAN_PRICING.oak.nameTr} Planı
+          </h3>
           <div className="mb-6">
             <span className="text-4xl font-playfair font-bold text-accent">
-              ₺{billingCycle === 'yearly' ? (PLAN_PRICING.oak.yearly / 12).toFixed(2) : PLAN_PRICING.oak.monthly}
+              ₺
+              {billingCycle === 'yearly'
+                ? (PLAN_PRICING.oak.yearly / 12).toFixed(2)
+                : PLAN_PRICING.oak.monthly}
             </span>
             <span className="text-surface/50 font-crimson text-lg"> / ay</span>
             {billingCycle === 'yearly' && (
-              <div className="text-sm text-surface/50 mt-1">Yıllık tek çekim: ₺{PLAN_PRICING.oak.yearly}</div>
+              <div className="text-sm text-surface/50 mt-1">
+                Yıllık tek çekim: ₺{PLAN_PRICING.oak.yearly}
+              </div>
             )}
           </div>
-          
+
           <ul className="space-y-4 mb-8 font-crimson text-lg text-surface/80">
             <li className="flex items-center gap-3">
               <span className="text-accent">✓</span> Çiçek planındaki her şey
@@ -188,8 +217,8 @@ export default function AbonelikPage() {
             </li>
           </ul>
 
-          <Button 
-            variant="gold" 
+          <Button
+            variant="gold"
             className="w-full shadow-glow"
             onClick={() => handleSubscribe('oak')}
             loading={loadingPlan === 'oak'}
@@ -201,12 +230,15 @@ export default function AbonelikPage() {
       </div>
 
       {/* Iyzico Modal */}
-      <Modal 
-        isOpen={!!checkoutHtml} 
-        onClose={() => setCheckoutHtml(null)} 
+      <Modal
+        isOpen={!!checkoutHtml}
+        onClose={() => setCheckoutHtml(null)}
         title="Güvenli Ödeme"
       >
-        <div className="bg-white/5 rounded-xl overflow-hidden min-h-[400px] w-full" id="iyzi-payment-container">
+        <div
+          className="bg-white/5 rounded-xl overflow-hidden min-h-[400px] w-full"
+          id="iyzi-payment-container"
+        >
           {/* Iyzico injects its form into a div with id iyzipay-checkout-form */}
           {checkoutHtml && <div dangerouslySetInnerHTML={{ __html: checkoutHtml }} />}
         </div>
