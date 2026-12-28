@@ -79,7 +79,9 @@ npm run test         # API (Jest) + veritabanı şeması (node:test, PGlite)
 - `supabaseAdmin` üzerinde asla oturum açma; `createAuthClient()` kullan (yoksa admin istemcisi kullanıcının kimliğine geçer).
 - "Bugün" için `calendarDate(env.CRON_TIMEZONE)` kullan, `toISOString()` değil.
 - `mailService` fonksiyonları başarısızlıkta hata fırlatır; "gönderildi" işareti ancak sonrasında yazılır.
-- Hayal başlığı e-posta konusuna ve önizleme metnine yazılmaz.
+- Hayalin adı e-posta konusunda görünür (Dilara'nın kararı, 28 Aralık 2026); mektubun içeriği konuya, önizlemeye ve kayıtlara yazılmaz.
+- Supabase yeni tablolara kendiliğinden yetki vermez: yeni tablo eklerken `schema.sql` 9. bölümüne `GRANT` yaz.
+- Ayarlar yalnızca kökteki `.env` dosyasında durur, `next.config.js` oradan yalnızca `NEXT_PUBLIC_` değerlerini alır. Denetim: `npm run kontrol`.
 - Web'de API çağrıları yalnızca `lib/api.ts` üzerinden. Yeni uç nokta eklersen `lib/demo.ts`'e de ekle.
 - Dini içerik kaynaksız eklenmez: yeni söz `verified = false` başlar, `npm run verify-sources -w packages/database` ile denetlenir. Kandiller hesaplanmaz, Diyanet listesinden girilir (`packages/shared/types/calendar.ts`, liste 2027 sonunda biter).
 

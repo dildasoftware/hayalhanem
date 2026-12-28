@@ -17,18 +17,26 @@ const cases: [string, () => Promise<void>][] = [
   ['gerçekleşti', () => mail.sendFulfilledEmail(user, dream, '2026-06-10T09:00:00Z')],
 ];
 
-test.each(cases)('%s: alanlar dolu, başlık yalnızca içeride', async (_name, run) => {
+test.each(cases)('%s: alanlar dolu, hayalin adı konuda', async (_name, run) => {
   await run();
   const { subject, html } = send.mock.calls[0][0];
   expect(html).not.toMatch(/\{\{|\}\}/);
   expect(html).toContain('Gizli $&amp; hayalim');
   expect(html).toContain('Ayşe &lt;b&gt;');
-  expect(subject).not.toContain('hayalim');
+  expect(subject).toContain('“Gizli $& hayalim”');
   const preheader = html.slice(
     html.indexOf('<!-- Preheader -->'),
     html.indexOf('<table'),
   );
   expect(preheader).not.toContain('hayalim');
+});
+
+test('uzun ya da çok satırlı ad konuda kısalır', async () => {
+  const title = 'Annemle birlikte\numreye gidip dönüşte bütün mahalleye sofra kurmak';
+  await mail.sendWelcomeEmail(user, { ...dream, title }, '2026-02-10T09:00:00Z');
+  expect(send.mock.calls[0][0].subject).toBe(
+    '“Annemle birlikte umreye gidip dönüşte bütün…” hayalin mühürlendi ✨',
+  );
 });
 
 test('haftalık ve yenileme şablonları da eksiksiz dolar', async () => {

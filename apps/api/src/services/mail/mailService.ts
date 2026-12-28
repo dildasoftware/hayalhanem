@@ -5,8 +5,8 @@
  * Sözleşme: her send* fonksiyonu gönderim başarısızsa HATA FIRLATIR.
  * Çağıran taraf "gönderildi" işaretini ancak fonksiyon hatasız dönerse koymalıdır.
  *
- * Mahremiyet: hayal başlığı konu satırına ve önizleme metnine yazılmaz
- * (kilit ekranı bildirimlerinde görünür); yalnızca e-postanın içinde yer alır.
+ * Hayalin adı konu satırında bilerek görünür (merak uyandırsın). Mektubun içeriği konuya,
+ * önizleme metnine ve kayıtlara yazılmaz.
  */
 
 import { Resend } from 'resend';
@@ -99,6 +99,10 @@ async function deliver(
   html: string,
   idempotencyKey?: string,
 ): Promise<void> {
+  if (env.RESEND_API_KEY.includes('placeholder')) {
+    logger.warn('RESEND_API_KEY yok, e-posta gönderilmedi');
+    return;
+  }
   const { data, error } = await resend.emails.send(
     {
       from: `${env.RESEND_FROM_NAME} <${env.RESEND_FROM_EMAIL}>`,
@@ -112,7 +116,15 @@ async function deliver(
   if (error) {
     throw new Error(`E-posta gönderilemedi (${error.name}): ${error.message}`);
   }
-  logger.info('Email sent', { subject, resendId: data?.id });
+  // Konuda hayalin adı olabilir, kayda yazılmaz
+  logger.info('Email sent', { resendId: data?.id });
+}
+
+/** Hayalin adı konu satırında: tek satır, uzunsa kelime sonunda kısaltılmış. */
+function quoted(title: string): string {
+  const line = title.replace(/\s+/g, ' ').trim();
+  const short = line.length <= 48 ? line : `${line.slice(0, 47).replace(/\s+\S*$/, '')}…`;
+  return `“${short}”`;
 }
 
 const date = (value: string | Date): string => formatDateTr(value, env.CRON_TIMEZONE);
@@ -143,7 +155,7 @@ export async function sendWelcomeEmail(
     reminderDate: date(firstReminderAt),
     dashboardUrl: url('/dashboard'),
   });
-  await deliver(user.email, 'Hayalin mühürlendi ✨', html);
+  await deliver(user.email, `${quoted(dream.title)} hayalin mühürlendi ✨`, html);
 }
 
 /** 1, 3, 6 veya 12. ay hatırlatması. */
@@ -169,7 +181,7 @@ export async function sendReminderEmail(
   const period = monthNumber === 12 ? '1 yıl' : `${monthNumber} ay`;
   await deliver(
     user.email,
-    `Mühürlediğin hayalin üzerinden ${period} geçti 🌙`,
+    `${quoted(dream.title)} hayalinin üzerinden ${period} geçti 🌙`,
     html,
     idempotencyKey,
   );
@@ -190,7 +202,7 @@ export async function sendFulfilledEmail(
     duration: formatDurationTr(dream.sealedAt, fulfilledAt),
     newDreamUrl: url('/hayal-yaz'),
   });
-  await deliver(user.email, 'Maşallah, hayalin gerçekleşti! 🌟', html);
+  await deliver(user.email, `Maşallah, ${quoted(dream.title)} hayalin gerçekleşti! 🌟`, html);
 }
 
 /** O gün sırası gelen niyetlerin hatırlatması; kullanıcı başına tek e-posta. */
