@@ -19,8 +19,14 @@ import { formatDateTr, formatDurationTr } from '../../utils/date';
 
 const resend = new Resend(env.RESEND_API_KEY);
 
-/** Geliştirmede src/services/mail/templates, build sonrası dist/templates */
-const TEMPLATES_DIR = path.resolve(__dirname, 'templates');
+/** Anahtar girilmeden e-posta gitmez; uygulama yine çalışır */
+export const mailReady = !env.RESEND_API_KEY.includes('placeholder');
+
+/** Kaynakta ve dist'te bu dosyanın yanında; Next.js içinde derlenince API'nin klasöründe */
+const TEMPLATES_DIR = [
+  path.resolve(__dirname, 'templates'),
+  path.resolve(process.cwd(), '../api/src/services/mail/templates'),
+].find((dir) => fs.existsSync(path.join(dir, 'layout.html')))!;
 
 // ─── Şablonlar ────────────────────────────────────────────────────
 
@@ -35,7 +41,10 @@ export type TemplateName =
   | 'mail_renewal'
   | 'mail_intentions'
   | 'mail_letter'
-  | 'mail_ramadan';
+  | 'mail_ramadan'
+  | 'mail_lantern'
+  | 'mail_confirm'
+  | 'mail_reset';
 
 const url = (pathname: string): string => new URL(pathname, env.APP_URL).toString();
 
@@ -100,7 +109,7 @@ async function deliver(
   html: string,
   idempotencyKey?: string,
 ): Promise<void> {
-  if (env.RESEND_API_KEY.includes('placeholder')) {
+  if (!mailReady) {
     logger.warn('RESEND_API_KEY yok, e-posta gönderilmedi');
     return;
   }
@@ -203,7 +212,11 @@ export async function sendFulfilledEmail(
     duration: formatDurationTr(dream.sealedAt, fulfilledAt),
     newDreamUrl: url('/hayal-yaz'),
   });
-  await deliver(user.email, `Maşallah, ${quoted(dream.title)} hayalin gerçekleşti! 🌟`, html);
+  await deliver(
+    user.email,
+    `Maşallah, ${quoted(dream.title)} hayalin gerçekleşti! 🌟`,
+    html,
+  );
 }
 
 /** O gün sırası gelen niyetlerin hatırlatması; kullanıcı başına tek e-posta. */
@@ -237,6 +250,46 @@ export async function sendLetterOpenedEmail(
     letterUrl: url(`/hane/mektup/${letter.id}`),
   });
   await deliver(user.email, 'Birlikte yazdığınız mektup açıldı 💌', html, idempotencyKey);
+}
+
+/** Kayıttan sonra adresin gerçekten onun olduğunu doğrular. */
+export async function sendConfirmEmail(user: EmailUser, path: string): Promise<void> {
+  const html = renderTemplate('mail_confirm', {
+    name: user.name,
+    email: user.email,
+    confirmUrl: url(path),
+  });
+  await deliver(user.email, 'HayalHanem: e-postanı doğrula', html);
+}
+
+export async function sendResetEmail(user: EmailUser, path: string): Promise<void> {
+  const html = renderTemplate('mail_reset', {
+    name: user.name,
+    email: user.email,
+    resetUrl: url(path),
+  });
+  await deliver(user.email, 'HayalHanem: yeni şifre belirle', html);
+}
+
+/** Ramazan akşamı hatırlatması; yalnızca isteyenlere. */
+export async function sendLanternEmail(
+  user: EmailUser,
+  evening: { number: number; question: string },
+  idempotencyKey: string,
+): Promise<void> {
+  const html = renderTemplate('mail_lantern', {
+    name: user.name,
+    email: user.email,
+    number: String(evening.number),
+    question: evening.question,
+    bookUrl: url('/ramazan'),
+  });
+  await deliver(
+    user.email,
+    `${evening.number}. akşam: ${evening.question}`,
+    html,
+    idempotencyKey,
+  );
 }
 
 /** Ramazan'da kendine yazdığı mektup bayram sabahı açıldı. */

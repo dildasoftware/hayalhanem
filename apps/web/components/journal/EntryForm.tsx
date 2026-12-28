@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useDraft } from '../../lib/draft';
 import { errorMessage } from '../../hooks/useLoad';
 import Button from '../ui/Button';
 import { Textarea } from '../ui/Input';
@@ -13,6 +14,7 @@ export default function EntryForm({
   submitLabel = 'Günlüğe ekle',
   maxLength = 10000,
   rows,
+  draftKey,
   onSave,
   onCancel,
 }: {
@@ -21,10 +23,12 @@ export default function EntryForm({
   submitLabel?: string;
   maxLength?: number;
   rows?: number;
+  /** Verilirse yarım kalan yazı bu cihazda saklanır */
+  draftKey?: string;
   onSave: (content: string) => Promise<void>;
   onCancel?: () => void;
 }) {
-  const [content, setContent] = useState(initial);
+  const [content, setContent, restored] = useDraft(draftKey, initial);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,6 +56,7 @@ export default function EntryForm({
         rows={rows}
         onChange={(e) => setContent(e.target.value)}
       />
+      {restored && <p role="status">Yarım kalan yazını geri getirdik.</p>}
       <div className="flex gap-3">
         <Button
           type="submit"

@@ -10,6 +10,5 @@ Object.assign(process.env, {
   RESEND_FROM_EMAIL: 'test@example.com',
   IYZICO_API_KEY: 'test',
   IYZICO_SECRET_KEY: 'test',
-  JWT_SECRET: 'x'.repeat(40),
   CRON_TIMEZONE: 'Europe/Istanbul',
 });

@@ -5,8 +5,8 @@ import path from 'path';
 
 /**
  * Monorepo kökündeki .env dosyasını bulur.
- * Kaynak (src/config) ve derlenmiş (dist) hâlde klasör derinliği farklı olduğu için
- * sabit göreli yol yerine yukarı doğru aranır.
+ * API kendi klasöründen, dist'ten ya da Next.js içinden çalışabildiği için çalışma
+ * klasöründen yukarı doğru aranır.
  * CI ortamında env değişkenleri doğrudan inject edilir, dosya bulunamasa da sorun yok.
  */
 function findEnvFile(startDir: string): string | undefined {
@@ -22,9 +22,17 @@ function findEnvFile(startDir: string): string | undefined {
   }
 }
 
-dotenv.config({ path: findEnvFile(__dirname) });
+dotenv.config({ path: findEnvFile(process.cwd()) });
+// Vercel'de adres ve proxy bilinir, ayrıca yazılması gerekmez
+if (process.env.VERCEL) {
+  process.env.TRUST_PROXY ||= '1';
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL)
+    process.env.APP_URL ||= `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
+}
 // Adres bir kez yazılsın yeter
 process.env.SUPABASE_URL ||= process.env.NEXT_PUBLIC_SUPABASE_URL;
+// .env içinde boş bırakılan isteğe bağlı değer, hiç yazılmamış sayılır
+if (!process.env.CRON_SECRET) delete process.env.CRON_SECRET;
 
 /**
  * Başlangıçta tüm zorunlu ortam değişkenlerini doğrulayan Zod şeması.
@@ -32,7 +40,6 @@ process.env.SUPABASE_URL ||= process.env.NEXT_PUBLIC_SUPABASE_URL;
  * Güvenlik Notları:
  * - Tüm secret'lar için minimum uzunluk zorunlu
  * - Production'da placeholder değerlere izin VERİLMEZ
- * - JWT_SECRET minimum 32 karakter zorunda
  */
 const envSchema = z.object({
   /** Node ortamı */
@@ -92,8 +99,8 @@ const envSchema = z.object({
     .default('false')
     .transform((v) => v === 'true'),
 
-  /** JWT secret (minimum 32 karakter) */
-  JWT_SECRET: z.string().min(32),
+  /** Zamanlanmış işleri dışarıdan tetiklemek için anahtar (Vercel Cron). Boşsa uç kapalı. */
+  CRON_SECRET: z.string().min(16).optional(),
 
   /**
    * API'nin önündeki güvenilir proxy sayısı (Railway/Render/Nginx için genelde 1).
@@ -144,10 +151,13 @@ export function loadEnv(): Env {
     const dangerousPlaceholders = [
       { key: 'SUPABASE_URL', value: env.SUPABASE_URL, contains: 'placeholder' },
       { key: 'SUPABASE_SERVICE_ROLE_KEY', value: env.SUPABASE_SERVICE_ROLE_KEY, contains: 'placeholder' },
-      { key: 'RESEND_API_KEY', value: env.RESEND_API_KEY, contains: 'placeholder' },
-      { key: 'IYZICO_API_KEY', value: env.IYZICO_API_KEY, contains: 'placeholder' },
-      { key: 'IYZICO_SECRET_KEY', value: env.IYZICO_SECRET_KEY, contains: 'placeholder' },
-      { key: 'JWT_SECRET', value: env.JWT_SECRET, contains: 'default-jwt-secret' },
+      // Satış kapalıyken iyzico anahtarı gerekmez
+      ...(env.PAYMENTS_ENABLED
+        ? [
+            { key: 'IYZICO_API_KEY', value: env.IYZICO_API_KEY, contains: 'placeholder' },
+            { key: 'IYZICO_SECRET_KEY', value: env.IYZICO_SECRET_KEY, contains: 'placeholder' },
+          ]
+        : []),
     ];
 
     const violations = dangerousPlaceholders.filter((p) =>

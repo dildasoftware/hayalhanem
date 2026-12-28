@@ -4,12 +4,12 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Button from '../../../components/ui/Button';
-import Input from '../../../components/ui/Input';
+import PasswordInput from '../../../components/ui/PasswordInput';
 import Notice from '../../../components/ui/Notice';
 import { useAuth } from '../../../hooks/useAuth';
 import { supabase } from '../../../lib/supabase';
 
-/** E-postadaki bağlantı buraya gelir; Supabase istemcisi URL'deki kodu oturuma çevirir. */
+/** /dogrula sayfasında bağlantısı onaylanan kullanıcı buraya gelir. */
 export default function ResetPasswordPage() {
   const router = useRouter();
   const { session, loading } = useAuth();
@@ -48,9 +48,8 @@ export default function ResetPasswordPage() {
       ) : (
         <form onSubmit={submit} className="space-y-6">
           {error && <Notice tone="error">{error}</Notice>}
-          <Input
+          <PasswordInput
             label="Yeni şifren"
-            type="password"
             autoComplete="new-password"
             minLength={8}
             hint="En az 8 karakter"

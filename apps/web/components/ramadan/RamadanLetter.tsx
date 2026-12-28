@@ -83,6 +83,7 @@ export default function RamadanLetter({
           <EntryForm
             label="Mektubun"
             rows={8}
+            draftKey="bayram-mektubu"
             submitLabel="Mühürle"
             onCancel={rewriting ? () => setRewriting(false) : undefined}
             onSave={async (content) => {

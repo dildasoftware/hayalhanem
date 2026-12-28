@@ -73,6 +73,7 @@ export default function Journal() {
               <h2 className="mb-4 break-words text-ara">{i.title}</h2>
               <EntryForm
                 label={i.note ?? 'Bugün bu niyetin için ne yazmak istersin?'}
+                draftKey={`niyet-${i.id}`}
                 onSave={(content) => add(content, i.id)}
               />
             </section>
@@ -82,7 +83,11 @@ export default function Journal() {
             <h2 id="free-heading" className="mb-4 text-ara">
               Bugün içinden geçenler
             </h2>
-            <EntryForm label="Serbestçe yaz" onSave={(content) => add(content)} />
+            <EntryForm
+              label="Serbestçe yaz"
+              draftKey="gunluk"
+              onSave={(content) => add(content)}
+            />
           </section>
 
           <section aria-labelledby="past-heading">

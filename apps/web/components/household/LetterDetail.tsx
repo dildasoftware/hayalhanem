@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { errorMessage, useLoad } from '../../hooks/useLoad';
 import { deleteLetter, deletePage, getLetter, savePage } from '../../lib/api';
 import { formatDate } from '../../lib/date';
+import { useDraft } from '../../lib/draft';
 import { joinNames } from '../../lib/names';
 import Envelope from '../dashboard/Envelope';
 import Button from '../ui/Button';
@@ -21,7 +22,13 @@ export default function LetterDetail({ id }: { id: string }) {
     error,
     reload,
   } = useLoad(async () => (await getLetter(id)).data!, id);
-  const [draft, setDraft] = useState<string | null>(null);
+  const [draft, setSaved] = useDraft(`mektup-${id}`);
+  const [touched, setTouched] = useState(false);
+  /** null: yazılan bırakılır, kayıtlı sayfa görünür */
+  const setDraft = (text: string | null) => {
+    setTouched(text !== null);
+    setSaved(text ?? '');
+  };
   const [saving, setSaving] = useState(false);
   const [confirm, setConfirm] = useState<'page' | 'letter' | null>(null);
   const [message, setMessage] = useState<{
@@ -30,7 +37,7 @@ export default function LetterDetail({ id }: { id: string }) {
   } | null>(null);
 
   const mine = letter?.pages.find((p) => p.is_mine);
-  const text = draft ?? mine?.content ?? '';
+  const text = touched || draft ? draft : (mine?.content ?? '');
 
   const run = async (work: () => Promise<unknown>, done: string | null) => {
     setSaving(true);

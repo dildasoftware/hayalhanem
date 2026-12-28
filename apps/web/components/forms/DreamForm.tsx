@@ -10,7 +10,7 @@ import {
 import { errorMessage } from '../../hooks/useLoad';
 import { createDream, getCurrentUser } from '../../lib/api';
 import { formatDate } from '../../lib/date';
-import { saveDraftTitle, takeDraftTitle } from '../../lib/draft';
+import { takeDraftTitle, useDraft } from '../../lib/draft';
 import { WAIT_PHASE } from '../../lib/moon';
 import Moon from '../scene/Moon';
 import WaxSeal from '../scene/WaxSeal';
@@ -28,8 +28,8 @@ const MIN_LENGTH = 10;
 
 /** Gelecekteki kendine mektup. Tek sayfa: yaz, zamanını seç, mühürle. */
 export default function DreamForm() {
-  const [title, setTitle] = useState('');
-  const [content, setContent] = useState('');
+  const [title, setTitle, titleBack] = useDraft('hayal-adi');
+  const [content, setContent, contentBack] = useDraft('hayal-mektubu');
   const [category, setCategory] = useState<DreamCategory>('diger');
   const [intervals, setIntervals] = useState<number[]>([1]);
   const [allowed, setAllowed] = useState<number[]>(PLAN_LIMITS.free.reminderIntervals);
@@ -50,6 +50,8 @@ export default function DreamForm() {
       })
       // Plan okunamazsa ücretsiz aralıklar gösterilir; kaydederken API yine denetler
       .catch(() => undefined);
+    // Yalnızca sayfa açılırken
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const toggle = (months: number) =>
@@ -78,13 +80,14 @@ export default function DreamForm() {
         remind_intervals: [...intervals].sort((a, b) => a - b),
         is_private: true,
       });
+      setTitle('');
+      setContent('');
       setSealed({
         id: data!.id,
         title: data!.title,
         returnsAt: data!.next_remind_at ?? data!.created_at,
       });
     } catch (err) {
-      saveDraftTitle(title);
       setError(errorMessage(err));
       setSaving(false);
     }
@@ -99,6 +102,11 @@ export default function DreamForm() {
     >
       <h1 className="text-ara">Gelecekteki bana,</h1>
       <p className="mt-1 text-murekkep/80">{formatDate(new Date().toISOString())}</p>
+      {(titleBack || contentBack) && (
+        <p role="status" className="mt-4 font-bold">
+          Yarım kalan mektubunu geri getirdik.
+        </p>
+      )}
 
       <label htmlFor="baslik" className="mt-8 block font-bold">
         Hayalimin adı
@@ -109,7 +117,7 @@ export default function DreamForm() {
         maxLength={200}
         onChange={(e) => setTitle(e.target.value)}
         placeholder="Annemi umreye götürmek"
-        className="w-full border-0 border-b-2 border-murekkep/30 bg-transparent pb-2 font-display text-4xl placeholder:text-murekkep/35 focus:border-lal focus:outline-none md:text-5xl"
+        className="w-full border-0 border-b-2 border-murekkep/30 bg-transparent pb-2 font-display text-3xl placeholder:text-murekkep/35 focus:border-lal focus:outline-none md:text-5xl"
       />
 
       <label htmlFor="mektup" className="mt-9 block font-bold">

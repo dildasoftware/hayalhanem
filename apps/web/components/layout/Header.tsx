@@ -13,7 +13,7 @@ const NIGHT_PAGES = ['/', '/dashboard', '/hayal-yaz', '/ilham', '/hane', '/ramaz
 const NIGHT_PREFIXES = ['/hayal/', '/hane/', '/davet/'];
 
 export default function Header() {
-  const pathname = usePathname();
+  const pathname = usePathname() ?? '';
   const { user, loading, signOut } = useAuth();
   const season = useRamadanSeason();
   // Planlar en sonda kalır

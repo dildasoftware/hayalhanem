@@ -8,6 +8,7 @@
  * Endpoint'ler:
  * POST /register  — yeni hesap oluştur
  * POST /login     — giriş yap, session token'ları al
+ * POST /link      — doğrulama ya da şifre yenileme bağlantısı gönder
  * POST /logout    — mevcut oturumu sonlandır
  * GET  /me        — giriş yapmış kullanıcının profilini al
  * PUT  /profile   — kullanıcı profilini güncelle
@@ -18,7 +19,9 @@
 import { Router, Request, Response } from 'express';
 import { supabaseAdmin, createAuthClient, authMiddleware } from '../middleware/auth';
 import { authRateLimiter } from '../middleware/rateLimiter';
-import { RegisterSchema, LoginSchema, UpdateProfileSchema, DeleteAccountSchema } from '../utils/validators';
+import { AccountLinkSchema, RegisterSchema, LoginSchema, UpdateProfileSchema, DeleteAccountSchema } from '../utils/validators';
+import { requestAccountLink, sendAccountLink } from '../services/accountLinks';
+import { mailReady } from '../services/mail/mailService';
 import { logger } from '../utils/logger';
 import { asyncHandler, fetchAll, HttpError, parseBody } from '../utils/http';
 import type { ApiResponse, User } from '@hayalhanem/shared';
@@ -46,14 +49,15 @@ router.post(
         return;
       }
 
-      const { email, password, name } = parsed.data;
+      const { email, password, name, next } = parsed.data;
 
       // 1. Supabase Auth'ta kullanıcı oluştur
       const { data: authData, error: authError } =
         await supabaseAdmin.auth.admin.createUser({
           email,
           password,
-          email_confirm: true,
+          // E-posta kurulmadıysa doğrulama istenemez, hesap hemen açılır
+          email_confirm: !mailReady,
           user_metadata: { name },
         });
 
@@ -66,7 +70,7 @@ router.post(
           success: false,
           error:
             status === 409
-              ? 'Bu e-posta adresi zaten kullanımda.'
+              ? 'Bu e-postayla bir hesap var. Giriş yapmayı dene.'
               : 'Kayıt oluşturulamadı.',
         } satisfies ApiResponse);
         return;
@@ -97,6 +101,13 @@ router.post(
 
       logger.info('User registered', { userId: authData.user.id });
 
+      if (mailReady) {
+        // Mail gidemezse hesap durur; giriş ekranından yeni bağlantı istenebilir
+        await sendAccountLink({ email, name }, 'confirm', next).catch((err) =>
+          logger.error('Failed to send confirmation email', err),
+        );
+      }
+
       res.status(201).json({
         success: true,
         data: {
@@ -105,8 +116,9 @@ router.post(
             email,
             name,
           },
+          needsConfirmation: mailReady,
         },
-        message: 'Hesabınız başarıyla oluşturuldu. Giriş yapabilirsiniz.',
+        message: 'Hesabın oluşturuldu.',
       } satisfies ApiResponse);
     } catch (err) {
       logger.error('Register route error', err);
@@ -116,6 +128,24 @@ router.post(
       } satisfies ApiResponse);
     }
   },
+);
+
+// ─── POST /link ───────────────────────────────────────────────────────────────
+
+router.post(
+  '/link',
+  authRateLimiter,
+  asyncHandler(async (req, res) => {
+    const { email, purpose, next } = parseBody(AccountLinkSchema, req);
+    if (!mailReady)
+      throw new HttpError(503, 'E-posta gönderimi henüz kurulmadı. Bize ulaşırsan yardım edelim.');
+    await requestAccountLink(email, purpose, next);
+    // Hesap olsa da olmasa da aynı yanıt
+    res.json({
+      success: true,
+      message: 'Bu adrese kayıtlı bir hesap varsa bağlantı yola çıktı.',
+    } satisfies ApiResponse);
+  }),
 );
 
 // ─── POST /login ──────────────────────────────────────────────────────────────

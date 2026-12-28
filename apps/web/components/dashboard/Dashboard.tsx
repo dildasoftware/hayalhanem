@@ -18,6 +18,7 @@ import RamadanInvite from '../ramadan/RamadanInvite';
 import Button from '../ui/Button';
 import Notice from '../ui/Notice';
 import DreamRow from './DreamRow';
+import FirstSteps from './FirstSteps';
 import DreamGarden from './DreamGarden';
 import DreamSky from './DreamSky';
 
@@ -116,6 +117,7 @@ export default function Dashboard() {
           </Notice>
         )}
 
+        {sky.data && planted === 0 && <FirstSteps />}
         <RamadanInvite />
         <TodayIntentions />
 

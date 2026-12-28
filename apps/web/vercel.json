@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["fra1"],
+  "crons": [
+    { "path": "/api/cron/ilham", "schedule": "5 21 * * *" },
+    { "path": "/api/cron/niyet", "schedule": "0 5 * * *" },
+    { "path": "/api/cron/hayal", "schedule": "0 6 * * *" },
+    { "path": "/api/cron/mektup", "schedule": "0 6 * * *" },
+    { "path": "/api/cron/plan", "schedule": "0 7 * * *" },
+    { "path": "/api/cron/kandil", "schedule": "0 17 * * *" }
+  ]
+}

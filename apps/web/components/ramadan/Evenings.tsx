@@ -81,6 +81,7 @@ export default function Evenings({
               key={picked}
               label={lanternQuestion(dayOf(picked))}
               maxLength={1000}
+              draftKey={`kandil-${picked}`}
               submitLabel="Kandili bırak"
               onSave={async (content) => {
                 await saveLantern(picked, content);

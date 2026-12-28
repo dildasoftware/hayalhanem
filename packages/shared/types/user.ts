@@ -19,6 +19,8 @@ export interface User {
   timezone: string;
   /** Hatırlatma ve niyet e-postaları gönderilsin mi */
   email_reminders: boolean;
+  /** Ramazan akşamı hatırlatması; varsayılan kapalı */
+  ramadan_reminder: boolean;
   created_at: string;
   updated_at: string | null;
 }
@@ -38,6 +40,8 @@ export interface RegisterInput {
   email: string;
   password: string;
   name: string;
+  /** Doğrulamadan sonra dönülecek site içi adres */
+  next?: string;
 }
 
 /** Auth login input */

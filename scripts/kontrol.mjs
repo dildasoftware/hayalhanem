@@ -19,7 +19,9 @@ const finish = () => {
   console.log(
     problems
       ? `\n${problems} sorun var. Düzeltip yeniden çalıştır: npm run kontrol\n`
-      : '\nKurulum hazır. İki ayrı terminalde: npm run dev:api ve npm run dev:web\n',
+      : env.NEXT_PUBLIC_API_URL
+        ? '\nKurulum hazır. İki ayrı terminalde: npm run dev:api ve npm run dev:web\n(.env dosyasındaki NEXT_PUBLIC_API_URL satırını silersen npm run dev:web tek başına yeter.)\n'
+        : '\nKurulum hazır. Başlatmak için: npm run dev:web\n',
   );
   process.exit(problems ? 1 : 0);
 };
@@ -53,8 +55,6 @@ for (const [name, value] of Object.entries({
     bad(`${name} doldurulmamış`, 'Supabase → Settings → API Keys sayfasından al.');
   else good(`${name} var`);
 }
-if ((env.JWT_SECRET ?? '').length < 32)
-  bad('JWT_SECRET en az 32 karakter olmalı', 'Uzun, rastgele bir metin yaz.');
 if (problems) finish();
 
 if (publishable.startsWith('sb_secret_') || legacyRole(publishable) === 'service_role') {
@@ -113,7 +113,7 @@ if (missing.length === tables.length)
 else if (missing.length)
   bad(
     `Eksik tablolar: ${missing.join(', ')}`,
-    'Yalnızca ramadan_letters eksikse packages/database/migrations/001-ramazan.sql dosyasını çalıştır; başka eksik varsa schema.sql yarım kalmış.',
+    'Yalnızca ramadan_letters eksikse packages/database/migrations içindeki dosyaları sırayla çalıştır; başka eksik varsa schema.sql yarım kalmış.',
   );
 if (closed.length)
   bad(
@@ -121,7 +121,13 @@ if (closed.length)
     'schema.sql dosyasının güncel hâlini çalıştır (9. bölüm yetkileri verir).',
   );
 if (!missing.length && !closed.length) {
-  good(`${tables.length} tablonun hepsi hazır`);
+  const column = await ask('/rest/v1/users?select=ramadan_reminder&limit=1', secret);
+  if (column.ok) good(`${tables.length} tablonun hepsi hazır`);
+  else
+    bad(
+      'users tablosu eski sürüm',
+      'SQL Editor: packages/database/migrations/002-ramazan-hatirlatma.sql içeriğini çalıştır.',
+    );
   const res = await ask('/rest/v1/inspirations?select=id&limit=1', secret, {
     Prefer: 'count=exact',
   });

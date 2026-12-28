@@ -26,7 +26,7 @@ export default function RegisterPage({
         Zaten hesabın var mı?{' '}
         <Link
           href={withNext('/giris', searchParams.devam)}
-          className="text-cini hover:underline"
+          className="bag"
         >
           Giriş yap
         </Link>

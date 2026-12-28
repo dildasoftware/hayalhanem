@@ -45,9 +45,12 @@
   }
 
   :focus-visible {
-    outline: 3px solid #f6b93b;
+    outline: 3px solid #14215c;
     outline-offset: 3px;
     border-radius: 4px;
+  }
+  .gece :focus-visible {
+    outline-color: #f6b93b;
   }
 
   button:disabled {

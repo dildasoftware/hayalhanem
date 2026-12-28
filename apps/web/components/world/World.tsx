@@ -12,6 +12,7 @@ import { useReducedMotion } from 'framer-motion';
 import { useNow } from '../../hooks/useNow';
 import { todayIstanbul } from '../../lib/date';
 import { phaseOf } from '../../lib/moon';
+import { isSimpleView } from '../../lib/simpleView';
 import { hourAt, type Hour, type Season } from '../../lib/seasons';
 import type { GardenTree, SkyLight, View, World as Engine } from './engine/createWorld';
 
@@ -149,6 +150,11 @@ const World = forwardRef<WorldHandle, Props>(function World(
     const el = box.current;
     const slot = holder.current;
     if (!ready || !el || !slot) return;
+    if (isSimpleView()) {
+      setStuck(true);
+      state.current.onLive?.(false);
+      return;
+    }
     let gone = false;
     let visible = false;
     let mine: { canvas: HTMLCanvasElement; engine: Engine } | null = null;

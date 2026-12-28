@@ -304,3 +304,7 @@ Hepsi giriş ister. Hangi Ramazan olduğuna sunucu, Diyanet listesine bakarak ka
 | `GET /api/ramadan` | `lanterns`: yazılan akşamlar. `letter`: bayram mektubu; `content` bayram sabahına kadar `null` |
 | `PUT /api/ramadan/lantern/:date` | `{ "content": "..." }` o akşamın cümlesi. Gelecek güne yazılamaz |
 | `PUT` / `DELETE /api/ramadan/letter` | Bayram mektubunu yazar (varsa yerine geçer) ya da siler. Bayramdan sonra kapalı |
+
+## Hesap bağlantıları
+
+`POST /api/auth/link` `{ "email", "purpose": "confirm" | "reset", "next"? }`: doğrulama ya da şifre yenileme maili gönderir. Hesap olsa da olmasa da aynı yanıtı verir, aynı adrese dakikada en fazla bir mail gider. `POST /api/auth/register` yanıtındaki `needsConfirmation` doğrulama beklenip beklenmediğini söyler.

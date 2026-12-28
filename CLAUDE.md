@@ -17,8 +17,8 @@ API sözleşmesi: `docs/API.md`. Yayın adımları: `docs/DEPLOYMENT.md`.
 Kök dizinden (`npm workspaces`):
 
 ```bash
-npm run dev:web      # Next.js frontend → http://localhost:3000
-npm run dev:api      # Express API (tsx watch) → http://localhost:4000
+npm run dev:web      # Site ve API birlikte → http://localhost:3000 (API /api altında)
+npm run dev:api      # Yalnızca ayrı sunucu gerekiyorsa: Express + node-cron → http://localhost:4000
 npm run build        # Tüm workspace build
 npm run build:web    # Sadece web build
 npm run build:api    # Sadece api tsc build (dist/)
@@ -29,9 +29,11 @@ npm run test         # API (Jest) + veritabanı şeması (node:test, PGlite)
 ## Mimari & Konvansiyonlar
 
 - **Dil:** UI, API hata/başarı mesajları, yorumlar ve kullanıcıya yönelik metinler **Türkçe**. Kod tanımlayıcıları (değişken/tip/dosya) İngilizce, route/domain isimleri karışık (`/giris`, `/kayit`, `/hayal-yaz`, `/abonelik`, `/dashboard`; API `/api/dreams`, `/api/inspirations`, `/api/subscribe`, `/api/webhooks/iyzico`, `/api/admin`).
-- **API Base URL:** `NEXT_PUBLIC_API_URL` (`http://localhost:4000/api` formatında — `/api` sonekini **içerir**). `apps/web/lib/api.ts` içindeki `fetchApi` wrapper'ı bu sözleşmeye uyar; doğrudan `fetch` çağırırken `/api/api/...` çiftlemesinden kaçın.
+- **Tek adres:** API (`apps/api/src/app.ts`) `apps/web/pages/api/[...path].ts` ile sitenin içinde çalışır, tek Vercel projesi yeter. API'de diskten okunan yeni bir dosya olursa `next.config.js` içindeki `outputFileTracingIncludes`'a ekle, yoksa yayında bulunmaz. Yanıttan sonra iş bırakma (`void send…`): sunucusuz ortamda yarıda kesilir.
+- **API Base URL:** boşsa `/api`. Ayrı sunucu kullanılırsa `NEXT_PUBLIC_API_URL` (`/api` sonekini **içerir**). `apps/web/lib/api.ts` içindeki `fetchApi` wrapper'ı bu sözleşmeye uyar; doğrudan `fetch` çağırırken `/api/api/...` çiftlemesinden kaçın.
 - **Auth & Güvenlik:**
   - API `Authorization: Bearer <supabase_jwt>` doğrular (`apps/api/src/middleware/auth.ts`).
+  - Doğrulama ve şifre yenileme maillerini Supabase değil biz göndeririz (`services/accountLinks.ts`); Supabase'in yerleşik postası yalnızca proje ekibine gider. Bağlantı `/dogrula#kod=…` sayfasına gelir. Resend anahtarı yokken doğrulama istenmez.
   - Admin yetkisi **yalnızca** `user.app_metadata.role === 'admin'` veya `ADMIN_EMAILS` ile kontrol edilir (`adminGuard.ts`). `user_metadata.role` asla kullanılmaz.
   - `apps/api/src/config/env.ts` Zod ile tüm env değişkenlerini başlangıçta doğrular; kök `.env` dosyasını okur.
   - Demo modu (`apps/web/lib/supabase.ts`): `NEXT_PUBLIC_SUPABASE_URL` veya `NEXT_PUBLIC_SUPABASE_ANON_KEY` eksik ya da `placeholder` içeriyorsa mock istemciye düşer.
@@ -58,7 +60,8 @@ npm run test         # API (Jest) + veritabanı şeması (node:test, PGlite)
   - Kandil bir günlük yazısıdır (`journal_entries.lantern`), akşam başına tektir. İbadeti saymaz; yazılmayan akşam eksik diye gösterilmez, göldeki hilalde boşluk bırakmaz.
   - Bayram mektubu (`ramadan_letters`) bayram sabahına kadar sahibine bile dönmez.
   - Demo modunda sayfanın altından başka bir gün seçilebilir (`setPreviewDay`).
-- **Cron İşleri (`Europe/Istanbul`):**
+- **Cron İşleri (`Europe/Istanbul`):** Vercel'de `apps/web/vercel.json` (saatler UTC) `/api/cron/<iş>` adresini `CRON_SECRET` ile çağırır; ayrı sunucuda node-cron çalışır. Yeni iş ikisine de eklenir.
+  - `lanternCron`: `30 20 * * *` (20:30, Ramazan'da, yalnızca ayarlardan açana)
   - `letterCron`: `0 9 * * *` (09:00, günü gelen ortak mektuplar ve bayram mektupları)
   - `inspirationCron`: `5 0 * * *` (00:05)
   - `intentionCron`: `0 8 * * *` (08:00)
@@ -91,19 +94,19 @@ npm run test         # API (Jest) + veritabanı şeması (node:test, PGlite)
 - Hayalin adı e-posta konusunda görünür (Dilara'nın kararı, 28 Aralık 2026); mektubun içeriği konuya, önizlemeye ve kayıtlara yazılmaz.
 - Supabase yeni tablolara kendiliğinden yetki vermez: yeni tablo eklerken `schema.sql` 9. bölümüne `GRANT` yaz.
 - Ayarlar yalnızca kökteki `.env` dosyasında durur, `next.config.js` oradan yalnızca `NEXT_PUBLIC_` değerlerini alır. Denetim: `npm run kontrol`.
+- Uzun yazı alanları `useDraft` kullanır (`lib/draft.ts`): kaydedilmemiş yazı cihazda durur, kaydedince ve çıkışta silinir.
+- Erişilebilirlik: yeni sayfa WCAG 2.2 AA'da axe ile hatasız olmalı. Sade görünüm (`lib/simpleView.ts`) 3B'yi kapatır; hiçbir işlev yalnızca 3B'de bulunmaz.
 - Web'de API çağrıları yalnızca `lib/api.ts` üzerinden. Yeni uç nokta eklersen `lib/demo.ts`'e de ekle.
 - Dini içerik kaynaksız eklenmez: yeni söz `verified = false` başlar, `npm run verify-sources -w packages/database` ile denetlenir. Kandiller hesaplanmaz, Diyanet listesinden girilir (`packages/shared/types/calendar.ts`, liste 2027 sonunda biter).
 
 ## Açık İşler
 
 1. Gerçek Supabase projesi, Resend alan adı ve `.env` değerleri (şu an placeholder, uygulama demo modunda).
-2. Kayıtta e-posta doğrulaması yok (`email_confirm: true`).
-3. İlham: 72 söz `verified`, 33 söz gizli. Meallerin ve gizli sözlerin ehli tarafından okunması gerekiyor (`docs/VERI.md`).
-4. Ödeme: sandbox testi, gerçek alıcı bilgileri, sonra `PAYMENTS_ENABLED`.
-5. Yasal metinler taslak.
-6. Ramazan defteri için akşam hatırlatması yok. Yapılmayan plan özellikleri: Cuma özeti cron'u, paylaşım kartı, AI analiz, aile paylaşımı.
-7. `docker-compose.yml` olmayan Dockerfile'lara bakıyor.
-8. `npm audit`: büyük sürüm yükseltmesi isteyen uyarılar var (iyzipay → request, node-cron, zod).
+2. İlham: 72 söz `verified`, 33 söz gizli. Meallerin ve gizli sözlerin ehli tarafından okunması gerekiyor (`docs/VERI.md`).
+3. Ödeme: sandbox testi, gerçek alıcı bilgileri, sonra `PAYMENTS_ENABLED`.
+4. Yasal metinler taslak.
+5. Yapılmayan plan özellikleri: Cuma özeti cron'u, paylaşım kartı, AI analiz, aile paylaşımı.
+6. `npm audit`: büyük sürüm yükseltmesi isteyen uyarılar var (iyzipay → request, node-cron, zod).
 
 ## Güvenlik Kuralları
 

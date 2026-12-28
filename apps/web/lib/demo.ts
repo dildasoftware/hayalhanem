@@ -74,6 +74,7 @@ function emptyDb(): DemoDb {
       dream_count: 0,
       timezone: 'Europe/Istanbul',
       email_reminders: true,
+      ramadan_reminder: false,
       created_at: new Date().toISOString(),
       updated_at: null,
     },

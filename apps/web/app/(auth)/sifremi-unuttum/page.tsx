@@ -5,19 +5,26 @@ import Link from 'next/link';
 import Button from '../../../components/ui/Button';
 import Input from '../../../components/ui/Input';
 import Notice from '../../../components/ui/Notice';
-import { supabase } from '../../../lib/supabase';
+import { errorMessage } from '../../../hooks/useLoad';
+import { requestAccountLink } from '../../../lib/api';
+import { isDemoMode } from '../../../lib/supabase';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
-  const [state, setState] = useState<'idle' | 'loading' | 'sent' | 'error'>('idle');
+  const [state, setState] = useState<'idle' | 'loading' | 'sent'>('idle');
+  const [error, setError] = useState<string | null>(null);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setState('loading');
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/sifre-yenile`,
-    });
-    setState(error ? 'error' : 'sent');
+    setError(null);
+    try {
+      if (!isDemoMode) await requestAccountLink(email, 'reset');
+      setState('sent');
+    } catch (err) {
+      setError(errorMessage(err));
+      setState('idle');
+    }
   };
 
   return (
@@ -34,9 +41,7 @@ export default function ForgotPasswordPage() {
         </Notice>
       ) : (
         <form onSubmit={submit} className="space-y-6">
-          {state === 'error' && (
-            <Notice tone="error">Bağlantı gönderilemedi. Birazdan tekrar dene.</Notice>
-          )}
+          {error && <Notice tone="error">{error}</Notice>}
           <Input
             label="E-posta adresin"
             type="email"
@@ -52,7 +57,7 @@ export default function ForgotPasswordPage() {
       )}
 
       <p className="text-center text-sm">
-        <Link href="/giris" className="text-cini hover:underline">
+        <Link href="/giris" className="bag">
           Girişe dön
         </Link>
       </p>

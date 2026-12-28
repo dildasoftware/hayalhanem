@@ -106,6 +106,8 @@ CREATE TABLE users (
   dream_count     int         NOT NULL DEFAULT 0,
   timezone        varchar     NOT NULL DEFAULT 'Europe/Istanbul',
   email_reminders boolean     NOT NULL DEFAULT true,
+  -- Ramazan akşamı hatırlatması; kendisi açmadıkça gitmez
+  ramadan_reminder boolean    NOT NULL DEFAULT false,
   created_at      timestamptz NOT NULL DEFAULT now(),
   updated_at      timestamptz
 );

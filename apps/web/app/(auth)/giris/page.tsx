@@ -33,7 +33,7 @@ export default function LoginPage({
         Hesabın yok mu?{' '}
         <Link
           href={withNext('/kayit', searchParams.devam)}
-          className="text-cini hover:underline"
+          className="bag"
         >
           Hemen kayıt ol
         </Link>

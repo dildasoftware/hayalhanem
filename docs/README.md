@@ -67,9 +67,8 @@ cp .env.example .env
 # 4. Veritabanını hazırla
 # Supabase SQL Editor'de schema.sql ve seed.sql çalıştır
 
-# 5. Geliştirme sunucularını başlat
-npm run dev:web   # Frontend → http://localhost:3000
-npm run dev:api   # Backend  → http://localhost:4000
+# 5. Başlat (site ve API birlikte)
+npm run dev:web   # http://localhost:3000
 ```
 
 Supabase ayarlanmadan `npm run dev:web` tek başına **demo modunda** çalışır: veriler tarayıcıda tutulur, API gerekmez.
@@ -114,8 +113,7 @@ npm test   # API birim testleri + veritabanı şema testleri
 
 ## 🚢 Deployment
 
-- **Frontend**: Vercel
-- **Backend**: Railway
+- **Site ve API**: Vercel (tek proje)
 - **Database**: Supabase (managed)
 
 Detaylı deployment kılavuzu: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)

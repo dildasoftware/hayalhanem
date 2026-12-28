@@ -15,6 +15,18 @@ if (parseEnv && fs.existsSync(rootEnv)) {
 const nextConfig = {
   reactStrictMode: true,
   transpilePackages: ['@hayalhanem/shared'],
+  experimental: {
+    // API (apps/api) sitenin içinde, /api altında da çalışır: pages/api/[...path].ts
+    externalDir: true,
+    outputFileTracingRoot: path.join(__dirname, '../..'),
+    outputFileTracingIncludes: {
+      // Çalışırken diskten okunanlar; derleyici kendisi göremez
+      '/api/*': [
+        '../api/src/services/mail/templates/*.html',
+        '../../node_modules/iyzipay/lib/**/*',
+      ],
+    },
+  },
   images: {
     domains: [
       'localhost',

@@ -88,6 +88,8 @@ function Book({ today, ramadan }: { today: string; ramadan: Ramadan }) {
           view="kandil"
           hour={hour ?? undefined}
           lanterns={data ? lanterns : undefined}
+          // 3B açılmasa da anlatılan hilal görünsün
+          poster={stage === 'before' ? '/dunya/kandil.webp' : undefined}
         />
         <div className="perde pointer-events-none absolute inset-0" />
         <div className="sayfa pointer-events-none relative pb-[46svh] pt-28 md:pb-24">
@@ -142,6 +144,7 @@ function Book({ today, ramadan }: { today: string; ramadan: Ramadan }) {
                   label={lanternQuestion(day!)}
                   initial={tonight?.content}
                   maxLength={1000}
+                  draftKey={tonight ? undefined : `kandil-${today}`}
                   submitLabel={tonight ? 'Kaydet' : 'Kandili bırak'}
                   onCancel={tonight ? () => setEditing(false) : undefined}
                   onSave={save}

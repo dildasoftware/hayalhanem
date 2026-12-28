@@ -105,6 +105,13 @@ export type FulfillDreamBody = z.infer<typeof FulfillDreamSchema>;
 /**
  * Schema for user registration.
  */
+/* Doğrulamadan sonra dönülecek site içi adres; '//site.com' dış adrestir */
+const nextPathSchema = z
+  .string()
+  .max(300)
+  .regex(/^\/(?![/\\])/)
+  .optional();
+
 export const RegisterSchema = z.object({
   email: z
     .string()
@@ -121,6 +128,14 @@ export const RegisterSchema = z.object({
     .min(2, 'İsim en az 2 karakter olmalıdır')
     .max(100, 'İsim en fazla 100 karakter olabilir')
     .trim(),
+  next: nextPathSchema,
+});
+
+/** Doğrulama ya da şifre yenileme bağlantısı isteği */
+export const AccountLinkSchema = z.object({
+  email: z.string().trim().toLowerCase().email('Geçerli bir e-posta adresi giriniz').max(255),
+  purpose: z.enum(['confirm', 'reset']),
+  next: nextPathSchema,
 });
 
 /** Inferred TS type for RegisterSchema */
@@ -156,6 +171,7 @@ export const UpdateProfileSchema = z.object({
   avatar_url: z.string().url('Geçerli bir URL giriniz').max(500).nullable().optional(),
   timezone: z.string().min(1).max(60).optional(),
   email_reminders: z.boolean().optional(),
+  ramadan_reminder: z.boolean().optional(),
 });
 
 /** Inferred TS type for UpdateProfileSchema */

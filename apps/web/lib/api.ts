@@ -33,7 +33,7 @@ import type {
   InvitePreview,
 } from '@hayalhanem/shared';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api';
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || '/api';
 
 // ─── Fetch Wrapper ────────────────────────────────────────────────────────────
 
@@ -64,11 +64,21 @@ async function fetchApi<T>(endpoint: string, options: RequestInit = {}): Promise
     headers,
   });
 
+  if (response.status === 401 && session) {
+    // Oturum başka yerden kapatılmış ya da süresi dolmuş: girişten sonra aynı yere dönülür
+    const { error } = await supabase.auth.refreshSession();
+    if (error) {
+      const back = window.location.pathname + window.location.search;
+      window.location.assign(`/giris?devam=${encodeURIComponent(back)}`);
+      throw new Error('Oturumun kapanmış. Yeniden giriş yapman gerekiyor.');
+    }
+  }
+
   if (!response.ok) {
     const errorBody = await response.json().catch(() => ({}));
     const message =
       (errorBody as { error?: string }).error ??
-      `API hatası: ${response.status} ${response.statusText}`;
+      'Şu an yanıt alamadık. Birazdan tekrar dene.';
     throw new Error(message);
   }
 
@@ -346,10 +356,24 @@ export async function deletePage(id: string): Promise<ApiResponse> {
  * Yeni hesap oluşturur (auth kaydı + profil satırı tek işlemde, backend'de).
  * Oturum açmaz; ardından supabase.auth.signInWithPassword çağrılmalıdır.
  */
-export async function registerUser(input: RegisterInput): Promise<ApiResponse> {
-  return fetchApi<ApiResponse>('/auth/register', {
+export async function registerUser(
+  input: RegisterInput,
+): Promise<ApiResponse<{ needsConfirmation: boolean }>> {
+  return fetchApi('/auth/register', {
     method: 'POST',
     body: JSON.stringify(input),
+  });
+}
+
+/** Doğrulama ya da şifre yenileme bağlantısı ister. Hesap yoksa da başarılı döner. */
+export async function requestAccountLink(
+  email: string,
+  purpose: 'confirm' | 'reset',
+  next?: string,
+): Promise<ApiResponse> {
+  return fetchApi('/auth/link', {
+    method: 'POST',
+    body: JSON.stringify({ email, purpose, next }),
   });
 }
 
@@ -379,7 +403,12 @@ export async function getCurrentUser(): Promise<ApiResponse<User>> {
  * Kullanıcı profilini günceller.
  */
 export async function updateProfile(
-  data: Partial<Pick<User, 'name' | 'avatar_url' | 'timezone' | 'email_reminders'>>,
+  data: Partial<
+    Pick<
+      User,
+      'name' | 'avatar_url' | 'timezone' | 'email_reminders' | 'ramadan_reminder'
+    >
+  >,
 ): Promise<ApiResponse<User>> {
   return fetchApi<ApiResponse<User>>('/auth/profile', {
     method: 'PUT',

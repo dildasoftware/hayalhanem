@@ -5,6 +5,8 @@ import '@fontsource/alegreya-sans/400-italic.css';
 import '@fontsource/alegreya-sans/700.css';
 import '@fontsource/amiri/arabic-400.css';
 import './globals.css';
+import { AppSetup } from '../components/pwa/InstallApp';
+import { siteUrl } from '../lib/siteUrl';
 
 /** SEO and social sharing metadata for HayalHanem */
 export const metadata: Metadata = {
@@ -27,7 +29,7 @@ export const metadata: Metadata = {
   authors: [{ name: 'HayalHanem' }],
   creator: 'HayalHanem',
   publisher: 'HayalHanem',
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? 'https://hayalhanem.com'),
+  metadataBase: new URL(siteUrl),
   openGraph: {
     type: 'website',
     locale: 'tr_TR',
@@ -89,7 +91,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="tr">
-      <body>{children}</body>
+      <body>
+        <AppSetup />
+        {children}
+      </body>
     </html>
   );
 }

@@ -57,3 +57,15 @@ test('Resend hata dönerse sessizce geçilmez', async () => {
   });
   await expect(mail.sendReminderEmail(user, dream, 1)).rejects.toThrow('yavaş');
 });
+
+test('hesap ve akşam mailleri: bağlantı tam adres, kod # sonrasında', async () => {
+  const path = '/dogrula#kod=abc&tur=recovery';
+  await mail.sendConfirmEmail(user, path);
+  await mail.sendResetEmail(user, path);
+  await mail.sendLanternEmail(user, { number: 3, question: 'Soru?' }, 'k');
+  for (const [payload] of send.mock.calls) expect(payload.html).not.toMatch(/\{\{/);
+  expect(send.mock.calls[1][0].html).toContain(
+    'http://localhost:3000/dogrula#kod=abc&amp;tur=recovery',
+  );
+  expect(send.mock.calls[2][0].subject).toBe('3. akşam: Soru?');
+});

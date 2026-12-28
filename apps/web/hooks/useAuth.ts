@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { clearDrafts } from '../lib/draft';
 import { supabase } from '../lib/supabase';
 import type {
   AuthChangeEvent,
@@ -62,6 +63,7 @@ export function useAuth() {
 
   const signOut = async () => {
     try {
+      clearDrafts();
       // 'local': yalnızca bu cihazdaki oturum
       await supabase.auth.signOut({ scope: 'local' });
       window.location.href = '/';

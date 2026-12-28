@@ -17,7 +17,7 @@ export default function MobileNav({
   onSignOut: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const pathname = usePathname();
+  const pathname = usePathname() ?? '';
   useEffect(() => ref.current?.close(), [pathname]);
   const close = () => ref.current?.close();
 
