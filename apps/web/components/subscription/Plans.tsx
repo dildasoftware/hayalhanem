@@ -2,7 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { PLAN_LIMITS, PLAN_PRICING, type BillingCycle } from '@hayalhanem/shared';
+import {
+  MAX_HOUSEHOLD,
+  PLAN_LIMITS,
+  PLAN_PRICING,
+  type BillingCycle,
+} from '@hayalhanem/shared';
 import { useAuth } from '../../hooks/useAuth';
 import { errorMessage } from '../../hooks/useLoad';
 import { createCheckout } from '../../lib/api';
@@ -128,6 +133,7 @@ export default function Plans({ paymentResult }: { paymentResult?: string }) {
             <li>{PLAN_LIMITS.free.maxIntentions} tekrarlayan niyet</li>
             <li>1 ay sonrası için hatırlatma</li>
             <li>Sınırsız günlük yazısı</li>
+            <li>{MAX_HOUSEHOLD} kişiye kadar hane halkı</li>
             <li>Günün ilhamı ve hicri takvim</li>
           </ul>
           <Link
