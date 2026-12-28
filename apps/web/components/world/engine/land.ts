@@ -27,7 +27,10 @@ export function heightAt(x: number, z: number): number {
   const far = lerp(-1.4, 14, smooth(118, 185, -z + n * 16));
   // Caminin durduğu küçük burun
   const spit = lerp(-1.4, 1, smooth(16, 9, Math.hypot(x - 9, z + 113)));
-  const h = Math.max(bank, cape, right, left, far, spit);
+  // Hayal bahçesinin çayırı
+  const g = Math.hypot((x + 17) / 17, (z + 28) / 11) + n * 0.16;
+  const meadow = lerp(-1.4, 1.05, smooth(1.06, 0.78, g));
+  const h = Math.max(bank, cape, right, left, far, spit, meadow);
   // Evin oturduğu yer düz
   const flat = smooth(8.5, 5.5, Math.hypot(x - HOUSE_AT.x, z - HOUSE_AT.z));
   return lerp(h + (h > 0 ? fine + n * 0.35 : 0), 1.42, flat);

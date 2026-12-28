@@ -17,19 +17,27 @@ import TodayIntentions from '../journal/TodayIntentions';
 import Button from '../ui/Button';
 import Notice from '../ui/Notice';
 import DreamRow from './DreamRow';
+import DreamGarden from './DreamGarden';
 import DreamSky from './DreamSky';
 
-/** Göğün gereksiz yere yeniden kurulmaması için sabit boş liste */
+/** Sahnenin gereksiz yere yeniden kurulmaması için sabit boş liste */
 const NONE: Dream[] = [];
 const PAGE_SIZE = 8;
 const FILTERS: { status: DreamStatus; label: string }[] = [
-  { status: 'active', label: 'Gökte' },
+  { status: 'active', label: 'Büyüyen' },
   { status: 'fulfilled', label: 'Gerçekleşen' },
 ];
+
+/** Bahçe hayalin ne kadar büyüdüğünü, gök ne zaman döneceğini gösterir */
+const PLACES = [
+  { value: 'bahce', label: 'Bahçen' },
+  { value: 'gok', label: 'Göğün' },
+] as const;
 
 export default function Dashboard() {
   const [today, setToday] = useState<string | null>(null);
   useEffect(() => setToday(todayIstanbul()), []);
+  const [place, setPlace] = useState<'bahce' | 'gok'>('bahce');
   const [status, setStatus] = useState<DreamStatus>('active');
   const [page, setPage] = useState(1);
   const sky = useLoad(async () => {
@@ -42,12 +50,19 @@ export default function Dashboard() {
   const list = useLoad(() => getDreams(page, PAGE_SIZE, status), `${status}-${page}`);
 
   const count = sky.data?.active.total ?? 0;
+  const planted = count + (sky.data?.fulfilled.total ?? 0);
   const holy = today ? nextHolyDay(today) : null;
 
   return (
     <>
       <section className="gece relative h-[92svh] min-h-[620px] overflow-hidden bg-gece text-white md:h-[84svh]">
-        {today && (
+        {today && place === 'bahce' && (
+          <DreamGarden
+            active={sky.data?.active.data ?? NONE}
+            fulfilled={sky.data?.fulfilled.data ?? NONE}
+          />
+        )}
+        {today && place === 'gok' && (
           <DreamSky
             today={today}
             active={sky.data?.active.data ?? NONE}
@@ -57,10 +72,12 @@ export default function Dashboard() {
         <div className="sayfa pointer-events-none relative pt-28">
           <h1 className="max-w-[14ch] text-baslik">
             {!sky.data
-              ? 'Göğün açılıyor'
-              : count === 0
-                ? 'Göğün ilk yıldızını bekliyor'
-                : `Göğünde ${count} hayal parlıyor`}
+              ? 'Bahçen açılıyor'
+              : planted === 0
+                ? 'Bahçen ilk filizini bekliyor'
+                : place === 'bahce'
+                  ? `Bahçende ${planted} hayal büyüyor`
+                  : `Göğünde ${count} hayal parlıyor`}
           </h1>
           {today && (
             <p className="mt-3 text-xl">
@@ -76,6 +93,18 @@ export default function Dashboard() {
           >
             Yeni hayal bırak
           </Link>
+          <div className="pointer-events-auto mt-6 flex gap-6 text-xl">
+            {PLACES.map((p) => (
+              <button
+                key={p.value}
+                aria-pressed={place === p.value}
+                onClick={() => setPlace(p.value)}
+                className="border-b-4 border-transparent pb-1 transition-colors aria-pressed:border-safran aria-pressed:font-bold"
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -126,7 +155,7 @@ export default function Dashboard() {
                   </Link>
                 </>
               ) : (
-                'Bir hayaline “gerçekleşti” dediğinde burada, göğünde de safran renginde görünecek.'
+                'Bir hayaline “gerçekleşti” dediğinde burada görünecek, ağacı da çiçek açacak.'
               )}
             </p>
           ) : (

@@ -1,28 +1,29 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useAnimate, useReducedMotion } from 'framer-motion';
 import { formatDate } from '../../lib/date';
-import StarShape from '../scene/StarShape';
-import World, { type SkyLight } from '../world/World';
+import World from '../world/World';
 import WaxSeal from '../scene/WaxSeal';
 
-/** Mektubun yıldıza dönüştüğü yer */
-const RISEN: SkyLight[] = [{ id: 'mektup', x: 0.5, y: 0.17, bright: true }];
-
-/** Mektup katlanır, mühürlenir, evin üstünden göğe çıkıp yıldız olur. */
+/** Mektup katlanır, mühürlenir, göğe çıkar; ışığı bahçeye düşer ve hayalin filizi çıkar. */
 export default function SealRitual({
+  id,
   title,
   returnsAt,
 }: {
+  id: string;
   title: string;
   returnsAt: string;
 }) {
   const [scope, animate] = useAnimate<HTMLDivElement>();
   const reduced = useReducedMotion();
-  const [live, setLive] = useState(false);
   const [done, setDone] = useState(false);
+  const trees = useMemo(
+    () => (done ? [{ id, done: 0, fulfilled: false }] : undefined),
+    [done, id],
+  );
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -72,19 +73,13 @@ export default function SealRitual({
       className="gece fixed inset-0 z-50 overflow-hidden bg-gece text-white"
     >
       <World
-        view="gok"
+        view={done ? 'fidan' : 'gok'}
         hour="gece"
-        lights={done ? RISEN : undefined}
-        onLive={setLive}
+        trees={trees}
+        focus={done ? id : undefined}
         className="z-0"
       />
       <div className="perde pointer-events-none absolute inset-0" />
-
-      {done && !live && (
-        <div className="absolute left-1/2 top-[17svh] -translate-x-1/2 -translate-y-1/2 scale-150">
-          <StarShape bright />
-        </div>
-      )}
 
       <div
         data-mektup
@@ -117,15 +112,23 @@ export default function SealRitual({
             tabIndex={-1}
             className="max-w-[14ch] text-baslik focus:outline-none"
           >
-            “{title}” artık gökte
+            “{title}” filizlendi
           </h1>
-          <p className="mt-3 text-xl">{formatDate(returnsAt)} günü sana dönecek.</p>
-          <Link
-            href="/dashboard"
-            className="mt-6 inline-block rounded-md bg-lal px-6 py-3 text-xl font-bold hover:bg-lal-koyu"
-          >
-            Göğüne bak
-          </Link>
+          <p className="mt-3 max-w-md text-xl">
+            Mektubun {formatDate(returnsAt)} günü sana dönecek. O güne kadar attığın her
+            adımda ağacın büyüyecek.
+          </p>
+          <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-4">
+            <Link
+              href={`/hayal/${id}`}
+              className="inline-block rounded-md bg-lal px-6 py-3 text-xl font-bold hover:bg-lal-koyu"
+            >
+              İlk adımını yaz
+            </Link>
+            <Link href="/dashboard" className="bag text-xl">
+              Bahçene bak
+            </Link>
+          </div>
         </div>
       )}
     </div>

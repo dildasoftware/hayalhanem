@@ -13,9 +13,9 @@ import { useNow } from '../../hooks/useNow';
 import { todayIstanbul } from '../../lib/date';
 import { phaseOf } from '../../lib/moon';
 import { hourAt, type Hour, type Season } from '../../lib/seasons';
-import type { SkyLight, View, World as Engine } from './engine/createWorld';
+import type { GardenTree, SkyLight, View, World as Engine } from './engine/createWorld';
 
-export type { SkyLight };
+export type { GardenTree, SkyLight };
 export interface WorldHandle {
   setProgress(p: number): void;
   setPhase(p: number): void;
@@ -30,6 +30,13 @@ interface Props {
   hour?: Hour;
   lights?: SkyLight[];
   onLight?: (id: string, x: number, y: number) => void;
+  /** Bahçedeki hayal ağaçları */
+  trees?: GardenTree[];
+  /** "fidan" bakışının yaklaşacağı ağaç */
+  focus?: string;
+  onTree?: (id: string, x: number, y: number) => void;
+  /** 3B sahne yokken saatin görseli yerine gösterilecek resim */
+  poster?: string;
   /** 3B sahne çalışınca true, yerine görsel gösterilince false */
   onLive?: (live: boolean) => void;
   className?: string;
@@ -82,7 +89,20 @@ function openStage(
  * Yüklenene kadar ve ekran kartı olmayan cihazlarda aynı sahnenin görseli durur.
  */
 const World = forwardRef<WorldHandle, Props>(function World(
-  { view, season, hour, lights, onLight, onLive, className = '', children },
+  {
+    view,
+    season,
+    hour,
+    lights,
+    onLight,
+    trees,
+    focus,
+    onTree,
+    onLive,
+    poster,
+    className = '',
+    children,
+  },
   ref,
 ) {
   const box = useRef<HTMLDivElement>(null);
@@ -92,13 +112,29 @@ const World = forwardRef<WorldHandle, Props>(function World(
   const reduced = useReducedMotion();
   const now = useNow();
   const [live, setLive] = useState(false);
-  const [cold] = useState(() => !warm);
+  // Dünya hazırsa bekleme görseli gösterilmez; ilk belirişte geçiş bitene kadar durur
+  const [cold, setCold] = useState(() => !warm);
+  useEffect(() => {
+    if (!live || !cold) return;
+    const t = setTimeout(() => setCold(false), 1200);
+    return () => clearTimeout(t);
+  }, [live, cold]);
   const [stuck, setStuck] = useState(false);
 
   const showSeason = season ?? now?.season;
   const showHour = hour ?? (now ? hourAt(now.hour) : undefined);
-  const state = useRef({ season: showSeason, hour: showHour, lights, onLight, onLive });
-  state.current = { season: showSeason, hour: showHour, lights, onLight, onLive };
+  const latest = {
+    season: showSeason,
+    hour: showHour,
+    lights,
+    onLight,
+    trees,
+    focus,
+    onTree,
+    onLive,
+  };
+  const state = useRef(latest);
+  state.current = latest;
   const ready = !!now;
 
   useEffect(() => {
@@ -132,6 +168,8 @@ const World = forwardRef<WorldHandle, Props>(function World(
       slot.append(canvas);
       engine.current = world;
       world.onLight = (id, x, y) => state.current.onLight?.(id, x, y);
+      world.onTree = (id, x, y) => state.current.onTree?.(id, x, y);
+      if (state.current.trees) world.setGarden(state.current.trees, state.current.focus);
       world.resize();
       const instant = first || !!reduced;
       world.setView(view, instant ? 0 : undefined);
@@ -231,7 +269,7 @@ const World = forwardRef<WorldHandle, Props>(function World(
       if (top && mine && engine.current) {
         mine.engine.stop();
         mine.engine.setLights([]);
-        mine.engine.onLight = null;
+        mine.engine.onLight = mine.engine.onTree = null;
       }
       drop();
       if (top) holders.at(-1)?.();
@@ -248,6 +286,12 @@ const World = forwardRef<WorldHandle, Props>(function World(
     engine.current?.setLights(lights ?? []);
     if (reduced) engine.current?.still();
   }, [lights, reduced]);
+
+  useEffect(() => {
+    if (!trees) return;
+    engine.current?.setGarden(trees, focus);
+    if (reduced) engine.current?.still();
+  }, [trees, focus, reduced]);
 
   useImperativeHandle(
     ref,
@@ -274,12 +318,12 @@ const World = forwardRef<WorldHandle, Props>(function World(
         <picture aria-hidden="true">
           <source
             media="(max-aspect-ratio: 19/20)"
-            srcSet={`/dunya/${showHour}-dik.webp`}
+            srcSet={poster ?? `/dunya/${showHour}-dik.webp`}
           />
           <img
-            src={`/dunya/${showHour}.webp`}
+            src={poster ?? `/dunya/${showHour}.webp`}
             alt=""
-            className="absolute inset-0 h-full w-full object-cover"
+            className={`absolute inset-0 h-full w-full object-cover ${poster ? 'object-[72%_50%]' : ''}`}
           />
         </picture>
       )}

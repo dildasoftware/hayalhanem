@@ -35,7 +35,11 @@ export default function DreamForm() {
   const [allowed, setAllowed] = useState<number[]>(PLAN_LIMITS.free.reminderIntervals);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [sealed, setSealed] = useState<{ title: string; returnsAt: string } | null>(null);
+  const [sealed, setSealed] = useState<{
+    id: string;
+    title: string;
+    returnsAt: string;
+  } | null>(null);
 
   useEffect(() => {
     const draft = takeDraftTitle();
@@ -75,6 +79,7 @@ export default function DreamForm() {
         is_private: true,
       });
       setSealed({
+        id: data!.id,
         title: data!.title,
         returnsAt: data!.next_remind_at ?? data!.created_at,
       });

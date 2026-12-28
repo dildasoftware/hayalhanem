@@ -6,6 +6,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import type { Hour, Season } from '../../../lib/seasons';
 import { createAir, createMist } from './air';
 import { createDock, createHouse, createMosque } from './house';
+import { createGarden, GARDEN_CENTER, type GardenTree } from './garden';
 import { createLand, heightAt, HOUSE_AT } from './land';
 import { LOOKS } from './looks';
 import {
@@ -19,6 +20,8 @@ import {
 import { createUniforms, glowTexture, lerp, RIPPLES, smooth } from './shared';
 import { createSky } from './sky';
 import { createWater, DETAIL_LAYER } from './water';
+
+export type { GardenTree };
 
 export interface SkyLight {
   id: string;
@@ -36,7 +39,7 @@ export interface WorldState {
 }
 
 /** Kaydırma yolculuğu ya da sabit bakış */
-export type View = 'yolculuk' | 'gok' | 'mektup' | 'kapi';
+export type View = 'yolculuk' | 'gok' | 'mektup' | 'kapi' | 'bahce' | 'fidan';
 
 export interface WorldOptions extends WorldState {
   view: View;
@@ -45,6 +48,8 @@ export interface WorldOptions extends WorldState {
 export interface World {
   /** Işıkların her karedeki ekran yeri; etiketler onları izler */
   onLight: ((id: string, x: number, y: number) => void) | null;
+  /** Hayal ağaçlarının her karedeki ekran yeri */
+  onTree: ((id: string, x: number, y: number) => void) | null;
   /** En düşük çözünürlükte bile akmıyorsa bir kez çağrılır */
   onWeak: (() => void) | null;
   /** Kamerayı bulunduğu yerden yeni bakışa uçurur; bırakılmış ışıkları temizler */
@@ -54,6 +59,8 @@ export interface World {
   /** Ay evresini geçiş yapmadan değiştirir */
   setPhase(phase: number): void;
   setLights(list: SkyLight[]): void;
+  /** Hayal bahçesi; focus verilirse "fidan" bakışı o ağaca yaklaşır */
+  setGarden(trees: GardenTree[], focus?: string): void;
   /** Pencereden çıkan ışığı ekrandaki yere uçurur; yerine varınca çözülür */
   release(x: number, y: number, seconds?: number): Promise<void>;
   pointer(x: number, y: number): void;
@@ -83,6 +90,9 @@ const WIDE: Record<View, Shot[]> = {
   gok: [{ p: 0, at: [0, 2.7, 15], to: [3, 13, -20], fov: 54 }],
   mektup: [{ p: 0, at: [1, 2.4, 12], to: [2.4, 5.4, -20], fov: 46 }],
   kapi: [{ p: 0, at: [3, 2.5, 9], to: [8.6, 5.4, -20], fov: 50 }],
+  bahce: [{ p: 0, at: [-11, 4.4, -5], to: [-21.5, 4.6, -28], fov: 48 }],
+  // Ağacın yerine ve boyuna göre her karede hesaplanır
+  fidan: [{ p: 0, at: [-14, 2.4, -14], to: [-16, 2, -24], fov: 42 }],
 };
 /** Dik ekranda yazı üstte, ev altta durur */
 const TALL: Record<View, Shot[]> = {
@@ -98,12 +108,15 @@ const TALL: Record<View, Shot[]> = {
   gok: [{ p: 0, at: [2, 2.7, 15], to: [8, 16, -20], fov: 66 }],
   mektup: [{ p: 0, at: [2, 2.6, 13], to: [8.5, 10, -20], fov: 62 }],
   kapi: [{ p: 0, at: [2, 2.6, 13], to: [8.5, 8, -20], fov: 62 }],
+  bahce: [{ p: 0, at: [-16, 5.6, 4], to: [-17.5, 10, -28], fov: 64 }],
+  fidan: [{ p: 0, at: [-14, 2.4, -14], to: [-14, 2, -24], fov: 50 }],
 };
 
 const MOON = {
   yolculuk: new THREE.Vector3(0.235, 0.34, -1).normalize(),
   // Panelde kamera yukarı baktığı için ay da yükselir
   gok: new THREE.Vector3(0.33, 0.73, -1).normalize(),
+  bahce: new THREE.Vector3(-0.2, 0.3, -1).normalize(),
   // Telefonda yazının sağ üstünde
   dik: new THREE.Vector3(0.38, 0.98, -1).normalize(),
 };
@@ -166,8 +179,15 @@ export async function createWorld(
     0.3,
     1600,
   );
+  const inGarden = (v: View) => v === 'bahce' || v === 'fidan';
   const moonOf = (v: View) =>
-    camera.aspect < 0.95 ? MOON.dik : v === 'gok' ? MOON.gok : MOON.yolculuk;
+    inGarden(v)
+      ? MOON.bahce
+      : camera.aspect < 0.95
+        ? MOON.dik
+        : v === 'gok'
+          ? MOON.gok
+          : MOON.yolculuk;
   const moonDir = moonOf(view).clone();
   const u = createUniforms();
   const glow = glowTexture();
@@ -188,17 +208,10 @@ export async function createWorld(
     spruce,
     { bark, leaf: needle },
     spruceSpots(small ? 9 : 24),
-    'ladin',
   );
-  const oaks = createTrees(
-    u,
-    oak,
-    { bark, leaf },
-    [{ x: 4.3, z: -25, s: 11.5, r: 2.2 }],
-    'mese',
-  );
+  const garden = createGarden(u, oak, { bark, leaf }, glow);
   const forest = createForest(u, atlas, small ? 1500 : 3800);
-  const grass = createGrass(u, small ? 11000 : 40000);
+  const grass = createGrass(u, small ? 11000 : 40000, small ? 6000 : 20000);
   const flowers = createFlowers(u, small ? 180 : 420);
   const air = createAir(u, small ? 500 : 1500);
   const mist = createMist(u, glow);
@@ -210,7 +223,7 @@ export async function createWorld(
     house,
     dock,
     spruces,
-    oaks,
+    garden.group,
     forest,
   );
   scene.add(grass.mesh, flowers, air.group, mist.group);
@@ -231,6 +244,9 @@ export async function createWorld(
   key.target.position.set(12, 0, -16);
   const fill = new THREE.DirectionalLight(0xffffff, 1);
   fill.position.set(-14, 12, 26);
+  // Bahçeye bakarken ağaçları önden aydınlatan sıcak ışık
+  const gardenLight = new THREE.PointLight(0xffb873, 0, 30, 1.5);
+  scene.add(gardenLight);
   const hemi = new THREE.HemisphereLight(0xffffff, 0x20241c, 1);
   scene.add(key, key.target, fill, hemi);
 
@@ -293,6 +309,7 @@ export async function createWorld(
 
   const COLORS = ['zenith', 'horizon', 'fog', 'key', 'ambient'] as const;
   const NUMBERS = ['stars', 'lamp', 'glow', 'moon', 'cloud'] as const;
+  const HOUSE_SIDE = new THREE.Vector3(12, 0, -16);
   let shadowFrom = new THREE.Vector3();
 
   const settle = (dt: number) => {
@@ -328,6 +345,8 @@ export async function createWorld(
     key.intensity = strength;
     key.position.copy(now.sun).multiplyScalar(70);
     key.position.y = Math.max(key.position.y, 13);
+    const side = inGarden(view) ? GARDEN_CENTER : HOUSE_SIDE;
+    key.target.position.lerp(side, k);
     key.position.add(key.target.position);
     fill.color.copy(l.ambient);
     fill.intensity = lerp(0.85, 0.42, l.stars);
@@ -346,6 +365,7 @@ export async function createWorld(
   // ─── Kamera ─
   let progress = 0;
   let shown = 0;
+  const ray = new THREE.Vector3();
   let rippleAt = 0;
   const mouse = new THREE.Vector2();
   const mouseGoal = new THREE.Vector2();
@@ -359,12 +379,26 @@ export async function createWorld(
     dur: 1,
   };
   const pose = { at: new THREE.Vector3(), to: new THREE.Vector3(), fov: 43 };
+  /** Odaktaki ağacı kadraja alır: geniş ekranda sağda durur, solda yazıya yer kalır */
+  const treeShot = (): Shot | null => {
+    const p = garden.focus();
+    if (!p) return null;
+    const h = Math.max(p.h, 0.8);
+    const wide = camera.aspect > 1.2;
+    const d = (1.9 + h * 1.55) * (wide ? 1 : 1.12);
+    return {
+      p: 0,
+      at: [p.at.x + d * 0.22, p.at.y + 0.7 + h * 0.32, p.at.z + d],
+      to: [p.at.x - (wide ? d * 0.34 : 0), p.at.y + h * 0.56, p.at.z],
+      fov: 46,
+    };
+  };
   const frameCamera = (time: number) => {
     const shots = (camera.aspect < 0.95 ? TALL : WIDE)[view];
     let i = 0;
     while (i < shots.length - 2 && shown > shots[i + 1].p) i++;
-    const a = shots[i];
-    const b = shots[Math.min(i + 1, shots.length - 1)];
+    const a = (view === 'fidan' && treeShot()) || shots[i];
+    const b = view === 'fidan' ? a : shots[Math.min(i + 1, shots.length - 1)];
     const t = a === b ? 0 : smooth(a.p, b.p, shown);
     at.fromArray(a.at).lerp(new THREE.Vector3(...b.at), t);
     to.fromArray(a.to).lerp(new THREE.Vector3(...b.to), t);
@@ -394,7 +428,6 @@ export async function createWorld(
     camera.updateMatrixWorld();
   };
 
-  const ray = new THREE.Vector3();
   const spotAt = (x: number, y: number, dist: number, out: THREE.Vector3) => {
     ray
       .set(x * 2 - 1, 1 - y * 2, 0.5)
@@ -439,18 +472,34 @@ export async function createWorld(
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     (sky.stars.material as THREE.ShaderMaterial).uniforms.uScale.value = ratio;
-    air.own.uScale.value = (h / 850) * ratio * 1.9;
+    air.own.uScale.value = garden.dustScale.value = (h / 850) * ratio * 1.9;
   };
 
   const tmp = new THREE.Vector3();
   let clock = 0;
-  const update = (dt: number) => {
+  let tickNo = 0;
+  /** Yolculukta evin yanındaki ağaç bir yılda filizden çiçeğe büyür */
+  const YEAR: [number, number][] = [
+    [0, 1.6],
+    [0.18, 3.4],
+    [0.37, 5.4],
+    [0.56, 7.6],
+    [0.75, 9.6],
+    [0.9, 11.5],
+  ];
+  const update = (dt: number, snap = false) => {
     clock += dt;
     u.uTime.value = clock;
     settle(dt);
     shown = lerp(shown, progress, 1 - Math.exp(-dt * 5));
     mouse.lerp(mouseGoal, 1 - Math.exp(-dt * 2.4));
     trip.t = Math.min(1, trip.t + dt / trip.dur);
+    if (view === 'yolculuk')
+      garden.hearth(YEAR.filter(([p]) => shown >= p).at(-1)![1], shown > 0.9 ? 1 : 0);
+    else garden.hearth(11.5, 0);
+    // Gölge haritası pahalı; ağaç büyürken birkaç karede bir yenilenir
+    if (garden.tick(clock, dt, snap, now.look.lamp) && tickNo++ % 4 === 0)
+      renderer.shadowMap.needsUpdate = true;
     frameCamera(clock);
     sky.tick(clock);
     sky.turn(clock * 0.0009 + shown * 1.1);
@@ -464,8 +513,28 @@ export async function createWorld(
     boat.position.y = Math.sin(clock * 0.8) * 0.035 - 0.02;
     boat.rotation.z = Math.sin(clock * 0.63) * 0.035;
     boat.rotation.x = Math.sin(clock * 0.47 + 1) * 0.018;
-    lamp.getWorldPosition(grass.lampAt.value);
+    const focused = view === 'fidan' ? garden.focus() : null;
+    if (inGarden(view)) {
+      const h = focused?.h ?? 0;
+      if (focused) tmp.copy(focused.at).add(ray.set(1.4, 1 + h * 0.55, 2 + h * 0.6));
+      else tmp.set(-13, 6, -16);
+      gardenLight.position.lerp(tmp, snap ? 1 : 1 - Math.exp(-dt * 3));
+      grass.lampAt.value.copy(gardenLight.position);
+    } else lamp.getWorldPosition(grass.lampAt.value);
+    const warmth = inGarden(view)
+      ? now.look.lamp * (focused ? 6 + focused.h * 5 : 46) * (1 - u.uSnow.value * 0.6)
+      : 0;
+    gardenLight.intensity = lerp(
+      gardenLight.intensity,
+      warmth,
+      snap ? 1 : 1 - Math.exp(-dt * 2),
+    );
     grass.lampOn.value = now.look.lamp;
+    if (api.onTree)
+      garden.each((id, light) => {
+        tmp.copy(light).project(camera);
+        api.onTree!(id, tmp.x / 2 + 0.5, 0.5 - tmp.y / 2);
+      });
 
     for (const o of orbs) {
       const age = Math.max(0, clock - o.born);
@@ -531,6 +600,7 @@ export async function createWorld(
 
   const api: World = {
     onLight: null,
+    onTree: null,
     onWeak: null,
     setView(next, seconds = 2.8) {
       for (const r of released) lightGroup.remove(r.node);
@@ -577,6 +647,9 @@ export async function createWorld(
       });
       keep.forEach((o) => lightGroup.remove(o.node));
     },
+    setGarden(trees, focus) {
+      garden.set(trees, focus);
+    },
     release(x, y, seconds = 4.6) {
       const node = makeOrb(true);
       const from = house.localToWorld(new THREE.Vector3(0, 4.3, 5.1));
@@ -616,7 +689,8 @@ export async function createWorld(
       clock = time - 0.016;
       shown = progress;
       goal.speed = 1e6;
-      update(0.016);
+      update(0.016, true);
+      renderer.shadowMap.needsUpdate = true;
       draw();
     },
     dispose() {

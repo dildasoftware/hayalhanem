@@ -18,6 +18,11 @@ export default function FaqPage() {
         Hayır. Mühür, bugünkü halini olduğu gibi saklamak için var. Hatırlatmalara yanıt
         verirken not ekleyebilir ya da hayali tamamen bırakabilirsin.
       </p>
+      <h2>Ağacım nasıl büyür?</h2>
+      <p>
+        Yalnızca tamamladığın adımlarla. Bir hayale en fazla 12 adım ekleyebilirsin.
+        İbadetlerin, niyetlerin ve günlüğün puana çevrilmez.
+      </p>
       <h2>Hatırlatma e-postası gelmezse ne yapmalıyım?</h2>
       <p>
         Önce spam klasörüne bak. <Link href="/ayarlar">Ayarlar</Link> sayfasında
@@ -30,8 +35,8 @@ export default function FaqPage() {
       </p>
       <h2>Hesabımı silersem ne olur?</h2>
       <p>
-        Profilin, hayallerin, niyetlerin ve günlüğün kalıcı olarak silinir. Silmeden önce{' '}
-        <Link href="/ayarlar">verilerini indirebilirsin</Link>.
+        Profilin, hayallerin, adımların, niyetlerin ve günlüğün kalıcı olarak silinir.
+        Silmeden önce <Link href="/ayarlar">verilerini indirebilirsin</Link>.
       </p>
     </InfoPage>
   );

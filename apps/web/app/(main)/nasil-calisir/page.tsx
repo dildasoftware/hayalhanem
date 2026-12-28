@@ -19,6 +19,13 @@ export default function HowItWorksPage() {
         seç ve mühürle. Yazın, ilk hatırlatma gününe kadar kapalı durur; istersen yine de
         açıp okuyabilirsin.
       </p>
+      <h2>Bahçende büyüsün</h2>
+      <p>
+        Mühürlediğin her hayal bahçende bir filiz olur. Onu gerçekleştirecek küçük adımlar
+        yaz; tamamladığın her adımda fidan boy atar, ağaç olur. Hayalin gerçekleştiğinde
+        çiçek açar. Beklemek ağacı soldurmaz, adımını geri alman dışında hiçbir şey onu
+        küçültmez.
+      </p>
       <h2>Zamanı gelince sana dönsün</h2>
       <p>
         Seçtiğin ayda bir e-posta alırsın. Hayalinin gerçekleştiğini, yolda olduğunu ya da

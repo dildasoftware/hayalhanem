@@ -20,22 +20,22 @@ const STOPS = [
   {
     months: 1,
     when: 'Bir ay sonra',
-    text: 'İlk mektup gelir. Hayalin yolda mı, gerçekleşti mi? Tek dokunuşla söylersin.',
+    text: 'İlk mektubun gelir, ilk adımını atarsın. Evin yanındaki fidan ilk dallarını verir.',
   },
   {
     months: 3,
     when: 'Üç ay sonra',
-    text: 'Mevsim döner. Kendine küçük bir not bırakırsın; yol da hayalin parçası.',
+    text: 'Mevsim döner. Tamamladığın her adımda hayalinin ağacı biraz daha büyür.',
   },
   {
     months: 6,
     when: 'Altı ay sonra',
-    text: 'Ne yazdığını belki unuttun. Gökteki yerinde duruyor.',
+    text: 'Ne yazdığını belki unuttun. Ağacın unutmadı, yerinde büyüyor.',
   },
   {
     months: 12,
     when: 'Bir yıl sonra',
-    text: 'On iki ay doğdu, on iki ay battı. Geçen yılki sen, bugünkü sana seslenir.',
+    text: 'Hayalin gerçekleşince ağacın çiçek açar. Geçen yılki sen, bugünkü sana seslenir.',
   },
 ];
 /** Durakların kaydırma ilerlemesindeki merkezleri */

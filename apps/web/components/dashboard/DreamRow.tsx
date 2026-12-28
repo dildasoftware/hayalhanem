@@ -1,5 +1,11 @@
 import Link from 'next/link';
-import { daysBetween, DREAM_CATEGORY_LABELS, type Dream } from '@hayalhanem/shared';
+import {
+  daysBetween,
+  DREAM_CATEGORY_LABELS,
+  TREE_STAGE_LABELS,
+  treeStage,
+  type Dream,
+} from '@hayalhanem/shared';
 import { formatDate } from '../../lib/date';
 
 function when(dream: Dream, today: string): string {
@@ -18,7 +24,9 @@ export default function DreamRow({ dream, today }: { dream: Dream; today: string
     >
       <h3 className="min-w-0 break-words text-ara group-hover:text-lal">{dream.title}</h3>
       <p className="shrink-0 text-murekkep/80">
-        {DREAM_CATEGORY_LABELS[dream.category]}, {when(dream, today)}
+        {TREE_STAGE_LABELS[treeStage(dream.steps_done, dream.status === 'fulfilled')]}
+        {dream.steps_total > 0 && `, ${dream.steps_done}/${dream.steps_total} adım`}
+        {`, ${DREAM_CATEGORY_LABELS[dream.category]}, ${when(dream, today)}`}
       </p>
     </Link>
   );

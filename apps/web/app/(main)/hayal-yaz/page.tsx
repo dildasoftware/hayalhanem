@@ -9,12 +9,12 @@ export const metadata: Metadata = {
 
 export default function WriteDreamPage() {
   return (
-    <div className="relative bg-gece">
+    <div className="relative grid bg-gece">
       {/* Mektup kayarken göl yerinde durur */}
-      <div className="sticky top-0 -mb-[100svh] h-svh">
+      <div className="sticky top-0 h-svh self-start [grid-area:1/1]">
         <World view="mektup" />
       </div>
-      <div className="relative px-3 pb-[30svh] pt-28 md:px-8">
+      <div className="relative min-w-0 px-3 pb-[30svh] [grid-area:1/1] pt-28 md:px-8">
         <DreamForm />
       </div>
     </div>

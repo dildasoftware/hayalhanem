@@ -60,14 +60,12 @@ export async function loadTree(url: string): Promise<TreeModel> {
 
 type Spot = { x: number; z: number; s: number; r: number };
 
-export function createTrees(
+/** Gövde ve yaprak malzemesi. "hayal" yaprağı örnek başına aBloom (0-1 çiçek) okur. */
+export function treeMaterials(
   u: Shared,
-  model: TreeModel,
   maps: { bark: THREE.Texture; leaf: THREE.Texture },
-  spots: Spot[],
-  kind: 'ladin' | 'mese',
+  kind: 'ladin' | 'hayal',
 ) {
-  const group = new THREE.Group();
   maps.leaf.colorSpace = maps.bark.colorSpace = THREE.SRGBColorSpace;
   maps.bark.wrapS = maps.bark.wrapT = THREE.RepeatWrapping;
   const bark = new THREE.MeshLambertMaterial({ map: maps.bark });
@@ -83,11 +81,13 @@ export function createTrees(
     s.vertexShader = s.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nuniform float uTime;varying vec3 vL;varying float vId;varying vec3 vWp;',
+        '#include <common>\nuniform float uTime;varying vec3 vL;varying float vId;varying vec3 vWp;varying float vBloom;' +
+          (kind === 'hayal' ? 'attribute float aBloom;' : ''),
       )
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
+        vBloom=${kind === 'hayal' ? 'aBloom' : '0.'};
         vL=position;vId=fract(sin(float(gl_VertexID/4)*12.9898)*43758.5453);
         vec3 kok=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
         float es=sin(uTime*.7+kok.x*.3)*.5+sin(uTime*1.9+kok.z+position.y*5.)*.25;
@@ -98,7 +98,7 @@ export function createTrees(
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nuniform float uSnow,uAutumn,uSpring;uniform vec3 uKey,uFog,uKeyDir;varying vec3 vL,vWp;varying float vId;${HAZE}`,
+        `#include <common>\nuniform float uSnow,uAutumn,uSpring,uTime;uniform vec3 uKey,uFog,uKeyDir;varying vec3 vL,vWp;varying float vId,vBloom;${HAZE}`,
       )
       .replace(
         '#include <map_fragment>',
@@ -107,23 +107,43 @@ export function createTrees(
              diffuseColor.rgb*=vec3(.62,.86,.72)*(.62+vId*.5)*(.55+.6*smoothstep(.02,.2,length(vL.xz)));
              diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.9,1.),uSnow*smoothstep(.45,1.1,vId+length(vL.xz)*1.2)*.62);`
           : `#include <map_fragment>
-             if(vId<uSnow*1.02)discard;
+             // Hayal ağacı kışın seyrelir ama hiç çıplak kalmaz
+             if(vId<uSnow*.3*(1.-vBloom))discard;
              float ton=dot(diffuseColor.rgb,vec3(.4,.5,.1));
              vec3 guz=mix(vec3(1.,.3,.05),vec3(1.,.66,.12),fract(vId*7.))*ton*2.7;
              vec3 cicek=mix(vec3(.95,.45,.66),vec3(1.,.72,.84),fract(vId*5.))*(ton*2.6+.12);
              diffuseColor.rgb*=vec3(1.05,.95,.7);
              diffuseColor.rgb=mix(diffuseColor.rgb,guz,uAutumn);
-             diffuseColor.rgb=mix(diffuseColor.rgb,cicek,uSpring*step(.2,vId));`,
+             diffuseColor.rgb=mix(diffuseColor.rgb,cicek,max(uSpring*.9*step(.45,vId),vBloom*step(.12,vId)));
+             diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.9,1.),uSnow*smoothstep(.55,1.,vId)*.6*(1.-vBloom));`,
+      )
+      // Arkadan görünen yaprak kararmasın
+      .replace(
+        '#include <normal_fragment_begin>',
+        '#include <normal_fragment_begin>\nnormal=normalize(vNormal);',
       )
       .replace(
         '#include <opaque_fragment>',
         `vec3 bak=normalize(vWp-cameraPosition);
         // Ay ışığı yaprağın içinden süzülür
         outgoingLight+=diffuseColor.rgb*uKey*pow(max(dot(bak,uKeyDir),0.),5.)*.5;
+        // Gerçekleşen hayalin dallarında kandil gibi ışıklar
+        outgoingLight+=vec3(2.6,1.25,.36)*vBloom*step(.955,fract(vId*17.))*(.7+.3*sin(uTime*2.+vId*60.));
         outgoingLight=haze(outgoingLight,vWp,uFog);
         #include <opaque_fragment>`,
       );
   };
+  return { bark, leaf };
+}
+
+export function createTrees(
+  u: Shared,
+  model: TreeModel,
+  maps: { bark: THREE.Texture; leaf: THREE.Texture },
+  spots: Spot[],
+) {
+  const group = new THREE.Group();
+  const { bark, leaf } = treeMaterials(u, maps, 'ladin');
   const M = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
@@ -248,7 +268,7 @@ export function createForest(u: Shared, atlas: THREE.Texture, count: number) {
 }
 
 /** Rüzgârda dalgalanan otlar; kıyıda ve evin önünde */
-export function createGrass(u: Shared, count: number) {
+export function createGrass(u: Shared, count: number, gardenCount: number) {
   const r = rng(17);
   const at: number[] = [];
   const info: number[] = [];
@@ -269,6 +289,16 @@ export function createGrass(u: Shared, count: number) {
       r() * 6.28,
       r(),
     );
+  }
+  // Hayal bahçesinin çayırı: ağaçların dibi görünsün diye daha kısa
+  for (let n = 0, guard = 0; n < gardenCount && guard < gardenCount * 6; guard++) {
+    const x = -35 + r() * 33;
+    const z = -39 + r() * 22;
+    const y = heightAt(x, z);
+    if (y < 0.3 + r() * 0.25) continue;
+    at.push(x, y - 0.04, z);
+    info.push(0.16 + Math.pow(r(), 2.4) * 0.38, r() * 6.28, r());
+    n++;
   }
   const seg = 4;
   const pos: number[] = [];
@@ -342,9 +372,10 @@ export function createFlowers(u: Shared, count: number) {
     (c) => new THREE.Color(c),
   );
   for (let guard = 0; at.length < count * 4 && guard < 9000; guard++) {
-    const near = r() < 0.7;
-    const x = near ? -10 + r() * 26 : 0 + r() * 26;
-    const z = near ? 5.5 + r() * 7.5 : -13 + r() * 6;
+    const pick = r();
+    const x = pick < 0.45 ? -10 + r() * 26 : pick < 0.65 ? r() * 26 : -32 + r() * 28;
+    const z =
+      pick < 0.45 ? 5.5 + r() * 7.5 : pick < 0.65 ? -13 + r() * 6 : -36 + r() * 17;
     const y = heightAt(x, z);
     if (y < 0.4) continue;
     at.push(x, y, z, 0.36 + r() * 0.3);

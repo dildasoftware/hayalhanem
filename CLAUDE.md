@@ -36,7 +36,7 @@ npm run test         # API (Jest) + veritabanı şeması (node:test, PGlite)
   - `apps/api/src/config/env.ts` Zod ile tüm env değişkenlerini başlangıçta doğrular; kök `.env` dosyasını okur.
   - Demo modu (`apps/web/lib/supabase.ts`): `NEXT_PUBLIC_SUPABASE_URL` veya `NEXT_PUBLIC_SUPABASE_ANON_KEY` eksik ya da `placeholder` içeriyorsa mock istemciye düşer.
 - **Veritabanı (`packages/database/schema.sql`):**
-  - Tablolar: `users`, `dreams`, `reminders`, `intentions`, `journal_entries`, `inspirations`, `subscriptions`, `daily_inspirations`
+  - Tablolar: `users`, `dreams`, `reminders`, `intentions`, `journal_entries`, `inspirations`, `subscriptions`, `daily_inspirations`, `dream_steps`
   - Tarayıcıdan doğrudan yazma kapalı (yalnızca `users.name/avatar_url/timezone`); tüm yazmalar API'den geçer
   - Trigger'lar: `trg_users_updated_at`, `trg_dreams_count` (`dream_count` sadece DB trigger ile güncellenir — API'de manuel artırma/azaltma yapma!), `trg_dreams_set_reminders`
   - Fonksiyonlar: `fn_calculate_remind_at`, `increment_inspiration_used_count`
@@ -54,6 +54,9 @@ npm run test         # API (Jest) + veritabanı şeması (node:test, PGlite)
 - **Tasarım: "Hayalhane"** (`apps/web/tailwind.config.ts`)
   - Fikir: göl kıyısında penceresi hep yanan bir ev; hayaller pencereden çıkıp gökte ışık olur.
   - **3B dünya** `components/world/`: `engine/` saf three.js (React bilmez), `World.tsx` onu sayfaya bağlar. Uygulamada tek dünya ve tek tuval vardır; sayfa değişince tuval taşınır, kamera yeni `view`'e uçar. Sahne açılamazsa `public/dunya/<saat>[-dik].webp` görselleri kalır.
+  - **Hayal bahçesi** (ürünün farkı): her hayal bir ağaç. Büyüme kuralı tek yerde, `packages/shared/types/growth.ts`: yalnızca tamamlanan adım sayısına bakar, adım eklemek ağacı küçültmez. Çizimi `engine/garden.ts`; `bahce` tüm bahçe, `fidan` tek ağaca yakın bakış. İbadet puana ya da yarışa çevrilmez.
+  - 3B yoksa hayal sayfasında `public/dunya/agac-<evre>.webp` görünür. Bahçede en fazla 14 ağaç çizilir, hepsi defterde listelenir.
+  - Üst üste binen yapışkan sahne için negatif margin değil grid (`[grid-area:1/1]`) kullan; margin sahneyi alttaki bölüme taşırıyor.
   - Mevsim, saat ve ay gerçektir: `useNow`, `lib/seasons.ts`, `lib/moon.ts`. Işık renkleri `engine/looks.ts`, kamera noktaları `createWorld.ts` içindeki `WIDE`/`TALL`.
   - Ağaçlar `public/dunya/*.bin`: @dgreenheck/ez-tree (MIT) ile üretilip sıkıştırıldı. Dokular three.js örneklerinden (MIT); ay yüzeyi NASA kaynaklı.
   - Three yalnızca dinamik `import` ile yüklenir; ilk sayfa paketine sokma. Yeni geometri eklerken telefonda `small` dalını da düşün.
@@ -79,7 +82,7 @@ npm run test         # API (Jest) + veritabanı şeması (node:test, PGlite)
 3. İlham: 72 söz `verified`, 33 söz gizli. Meallerin ve gizli sözlerin ehli tarafından okunması gerekiyor (`docs/VERI.md`).
 4. Ödeme: sandbox testi, gerçek alıcı bilgileri, sonra `PAYMENTS_ENABLED`.
 5. Yasal metinler taslak.
-6. Yapılmayan plan özellikleri: Cuma özeti cron'u, paylaşım kartı, AI analiz, aile paylaşımı.
+6. Sıradaki büyük adım "hane halkı": davet, paylaşılan hayale âmin, birlikte açılan mektup; ardından Ramazan modu (Ramazan 8 Şubat 2027). Yapılmayan plan özellikleri: Cuma özeti cron'u, paylaşım kartı, AI analiz, aile paylaşımı.
 7. `docker-compose.yml` olmayan Dockerfile'lara bakıyor.
 8. `npm audit`: büyük sürüm yükseltmesi isteyen uyarılar var (iyzipay → request, node-cron, zod).
 

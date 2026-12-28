@@ -1,9 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { type ReminderResponse } from '@hayalhanem/shared';
+import {
+  TREE_STAGE_LABELS,
+  treeStage,
+  type DreamStep,
+  type ReminderResponse,
+} from '@hayalhanem/shared';
 import { errorMessage, useLoad } from '../../hooks/useLoad';
 import { deleteDream, fulfillDream, getDreamById } from '../../lib/api';
 import { formatDate } from '../../lib/date';
@@ -15,6 +20,7 @@ import Envelope from './Envelope';
 import { WAIT_PHASE } from '../../lib/moon';
 import Moon from '../scene/Moon';
 import World from '../world/World';
+import Steps from './Steps';
 
 type Answer = Exclude<ReminderResponse, 'no_response'>;
 
@@ -36,6 +42,8 @@ const FROM_EMAIL: Record<string, Answer> = {
   waiting: 'no',
 };
 
+const NO_STEPS: DreamStep[] = [];
+
 export default function DreamDetail({
   id,
   suggested,
@@ -49,6 +57,12 @@ export default function DreamDetail({
     error,
     reload,
   } = useLoad(async () => (await getDreamById(id)).data!, id);
+  // Adımlar ekranda hemen değişir; sunucudan gelen liste ilk değerdir
+  const [edited, setEdited] = useState<DreamStep[] | null>(null);
+  const steps = edited ?? dream?.steps ?? NO_STEPS;
+  const done = steps.filter((s) => s.done_at).length;
+  const fulfilled = dream?.status === 'fulfilled';
+  const trees = useMemo(() => [{ id, done, fulfilled }], [id, done, fulfilled]);
   const [answer, setAnswer] = useState<Answer | null>(
     FROM_EMAIL[suggested ?? ''] ?? null,
   );
@@ -67,7 +81,7 @@ export default function DreamDetail({
           {error}
         </Notice>
         <Link href="/dashboard" className="bag">
-          Göğüne dön
+          Bahçene dön
         </Link>
       </div>
     );
@@ -95,7 +109,7 @@ export default function DreamDetail({
         tone: 'success',
         text:
           answer === 'yes'
-            ? 'Maşallah, hayalin gerçekleşti! Göğünde artık safran renginde yanıyor.'
+            ? 'Maşallah, hayalin gerçekleşti! Ağacın çiçek açtı.'
             : 'Yanıtın yolculuğuna eklendi.',
       });
       setAnswer(null);
@@ -122,18 +136,42 @@ export default function DreamDetail({
 
   return (
     <article>
-      <div className="gece relative overflow-hidden bg-gece pb-20 pt-28 text-white">
-        <World view="mektup" />
-        <div className="absolute inset-0 bg-gece/45" />
-        <div className="relative mx-auto max-w-3xl px-5">
+      <div className="gece relative bg-gece text-white md:grid">
+        {/* Adımlar kayarken ağaç görünür kalır: telefonda üstte, geniş ekranda sağda */}
+        <div className="sticky top-0 z-10 h-[44svh] md:z-0 md:h-svh md:self-start md:[grid-area:1/1]">
+          <World
+            view="fidan"
+            trees={trees}
+            focus={id}
+            poster={`/dunya/agac-${treeStage(done, fulfilled)}.webp`}
+          />
+          <div className="pointer-events-none absolute inset-y-0 left-0 hidden w-[64%] bg-gradient-to-r from-gece/90 via-gece/70 to-transparent md:block" />
+        </div>
+        <div className="sayfa relative pb-14 pt-6 md:min-h-svh md:pt-28 md:[grid-area:1/1]">
           <Link href="/dashboard" className="bag text-xl">
-            Göğüne dön
+            Bahçene dön
           </Link>
-          <h1 className="mt-6 break-words text-baslik">{dream.title}</h1>
-          <p className="mt-3 text-xl">
-            {formatDate(dream.created_at)} günü mühürlendi.
+          <h1 className="mt-4 max-w-[14ch] break-words text-baslik">{dream.title}</h1>
+          <p className="mt-3 max-w-lg text-xl">
+            <strong className="text-safran-acik">
+              {TREE_STAGE_LABELS[treeStage(done, fulfilled)]}
+            </strong>
+            , {formatDate(dream.created_at)} günü mühürlendi.
             {dream.fulfilled_at && ` ${formatDate(dream.fulfilled_at)} günü gerçekleşti.`}
           </p>
+          {dream.status !== 'abandoned' && (
+            <Steps
+              dreamId={id}
+              steps={steps}
+              onChange={setEdited}
+              fulfilled={fulfilled}
+            />
+          )}
+        </div>
+      </div>
+
+      <div className="gece bg-gece pb-20 pt-4 text-white">
+        <div className="mx-auto max-w-3xl px-5">
           <Envelope
             key={dream.id}
             sealed={sealed}
@@ -229,7 +267,7 @@ export default function DreamDetail({
         title="Bu hayali bırak"
       >
         <p className="mb-6 text-xl">
-          Hayalin göğünden kalkar ve mektubu gelmez. Bunu geri alamazsın.
+          Hayalinin ağacı bahçenden kalkar ve mektubu gelmez. Bunu geri alamazsın.
         </p>
         <div className="flex flex-wrap justify-end gap-3">
           <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
