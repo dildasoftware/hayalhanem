@@ -38,5 +38,12 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/dashboard', '/hayal-yaz', '/hayal/:path*', '/gunluk', '/ayarlar'],
+  matcher: [
+    '/dashboard',
+    '/hayal-yaz',
+    '/hayal/:path*',
+    '/hane/:path*',
+    '/gunluk',
+    '/ayarlar',
+  ],
 };

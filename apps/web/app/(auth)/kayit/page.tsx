@@ -1,13 +1,18 @@
 import { Metadata } from 'next';
 import RegisterForm from '../../../components/forms/RegisterForm';
 import Link from 'next/link';
+import { withNext } from '../../../lib/nextPath';
 
 export const metadata: Metadata = {
   title: 'Kayıt Ol',
   description: "HayalHanem'e kayıt ol ve ilk hayalini mühürle.",
 };
 
-export default function RegisterPage() {
+export default function RegisterPage({
+  searchParams,
+}: {
+  searchParams: { devam?: string | string[] };
+}) {
   return (
     <div className="">
       <div className="mb-8">
@@ -19,7 +24,10 @@ export default function RegisterPage() {
 
       <div className="mt-6 text-xl">
         Zaten hesabın var mı?{' '}
-        <Link href="/giris" className="text-cini hover:underline">
+        <Link
+          href={withNext('/giris', searchParams.devam)}
+          className="text-cini hover:underline"
+        >
           Giriş yap
         </Link>
       </div>

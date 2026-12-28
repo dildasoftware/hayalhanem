@@ -1,19 +1,22 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { formatDate } from '../../lib/date';
 import WaxSeal from '../scene/WaxSeal';
 
 /** Mühürlü zarf. Mühür kırılınca kapağı açılır ve mektup dışarı çıkar. */
 export default function Envelope({
   sealed,
-  returnsAt,
-  content,
+  locked = false,
+  note,
+  children,
 }: {
   sealed: boolean;
-  returnsAt: string | null;
-  content: string;
+  /** Günü gelmeden kimsenin açamadığı ortak mektup */
+  locked?: boolean;
+  /** Zarfın altındaki açıklama */
+  note: ReactNode;
+  children?: ReactNode;
 }) {
   const reduced = useReducedMotion();
   const [stage, setStage] = useState<'sealed' | 'breaking' | 'open'>(
@@ -37,9 +40,7 @@ export default function Envelope({
             className="bg-kagit px-7 py-10 text-murekkep md:px-14 md:py-14"
           >
             <h2 className="sr-only">Mektubun</h2>
-            <p className="satirli whitespace-pre-wrap break-words text-xl md:text-2xl">
-              {content}
-            </p>
+            {children}
           </motion.div>
         ) : (
           <motion.div
@@ -70,17 +71,14 @@ export default function Envelope({
               </motion.svg>
               <button
                 onClick={breakSeal}
-                disabled={stage !== 'sealed'}
-                aria-label="Mührü kır ve mektubu oku"
-                className={`absolute left-1/2 top-[56%] h-28 w-28 -translate-x-1/2 -translate-y-1/2 rounded-full transition-opacity duration-500 md:h-32 md:w-32 ${stage === 'breaking' ? 'opacity-0 delay-500' : 'hover:scale-105'}`}
+                disabled={locked || stage !== 'sealed'}
+                aria-label={locked ? 'Mektup mühürlü' : 'Mührü kır ve mektubu oku'}
+                className={`absolute left-1/2 top-[56%] h-28 w-28 -translate-x-1/2 -translate-y-1/2 rounded-full transition-opacity duration-500 md:h-32 md:w-32 ${stage === 'breaking' ? 'opacity-0 delay-500' : 'enabled:hover:scale-105'}`}
               >
                 <WaxSeal broken={stage === 'breaking'} className="h-full w-full" />
               </button>
             </div>
-            <p className="mt-5 text-center text-xl">
-              {returnsAt && `${formatDate(returnsAt)} günü sana dönecek. `}
-              Beklemek istemezsen mührü kırıp şimdi okuyabilirsin.
-            </p>
+            <p className="mt-5 text-center text-xl">{note}</p>
           </motion.div>
         )}
       </AnimatePresence>

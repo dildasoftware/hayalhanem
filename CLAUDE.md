@@ -36,16 +36,24 @@ npm run test         # API (Jest) + veritabanı şeması (node:test, PGlite)
   - `apps/api/src/config/env.ts` Zod ile tüm env değişkenlerini başlangıçta doğrular; kök `.env` dosyasını okur.
   - Demo modu (`apps/web/lib/supabase.ts`): `NEXT_PUBLIC_SUPABASE_URL` veya `NEXT_PUBLIC_SUPABASE_ANON_KEY` eksik ya da `placeholder` içeriyorsa mock istemciye düşer.
 - **Veritabanı (`packages/database/schema.sql`):**
-  - Tablolar: `users`, `dreams`, `reminders`, `intentions`, `journal_entries`, `inspirations`, `subscriptions`, `daily_inspirations`, `dream_steps`
+  - Tablolar: `users`, `dreams`, `reminders`, `intentions`, `journal_entries`, `inspirations`, `subscriptions`, `daily_inspirations`, `dream_steps`, `households`, `household_members`, `amens`, `household_letters`, `letter_pages`
   - Tarayıcıdan doğrudan yazma kapalı (yalnızca `users.name/avatar_url/timezone`); tüm yazmalar API'den geçer
   - Trigger'lar: `trg_users_updated_at`, `trg_dreams_count` (`dream_count` sadece DB trigger ile güncellenir — API'de manuel artırma/azaltma yapma!), `trg_dreams_set_reminders`
-  - Fonksiyonlar: `fn_calculate_remind_at`, `increment_inspiration_used_count`
+  - Fonksiyonlar: `fn_calculate_remind_at`, `increment_inspiration_used_count`, `create_household`, `join_household`
   - Tüm tablolarda RLS açık. `subscriptions.iyzico_payment_token` üzerinde unique index var (webhook idempotency).
 - **Planlar (`packages/shared/types/user.ts`):**
   - `free` (Tohum): max 3 hayal, 3 aktif niyet, `[1]` ay
   - `flower` (Çiçek): sınırsız, `[1,3,6,12]` ay, ₺79/ay · ₺699/yıl
-  - `oak` (Meşe): sınırsız, `[1,3,6,12]` ay, AI analiz + 3 kişilik aile paylaşımı (henüz uygulanmadı), ₺149/ay · ₺1299/yıl
+  - `oak` (Meşe): sınırsız, `[1,3,6,12]` ay, AI analiz + planı 3 kişiyle paylaşma (henüz uygulanmadı; hane halkından ayrıdır), ₺149/ay · ₺1299/yıl
+- **Hane halkı** (`routes/household.ts`, `components/household/`, `/hane`, `/davet/<kod>`):
+  - Herkes tek hanede, hanede en fazla 8 kişi; bütün planlarda ücretsiz. Sınırlar `packages/shared/types/household.ts`.
+  - Haneye yalnızca paylaşılan hayalin adı ve ağacı gider; mektup ve adım adları sorguya bile girmez.
+  - Ortak mektubun sayfaları `opens_on` gününe kadar yalnızca yazanına döner (`readablePages`). Bu kuralı tarayıcıya taşıma.
+  - Hane tablolarında RLS politikası bilerek yok: tarayıcı doğrudan okuyamaz.
+  - Ayrılma, çıkarılma ve hesap silme `trg_household_member_left` ile toparlanır.
+  - `amens` tablosunun birincil anahtarı `id` kalmalı; bileşik anahtar PostgREST'te `dreams → users` ilişkisini belirsizleştirir.
 - **Cron İşleri (`Europe/Istanbul`):**
+  - `letterCron`: `0 9 * * *` (09:00, günü gelen ortak mektuplar)
   - `inspirationCron`: `5 0 * * *` (00:05)
   - `intentionCron`: `0 8 * * *` (08:00)
   - `reminderCron`: `0 9 * * *` (09:00)
@@ -82,7 +90,7 @@ npm run test         # API (Jest) + veritabanı şeması (node:test, PGlite)
 3. İlham: 72 söz `verified`, 33 söz gizli. Meallerin ve gizli sözlerin ehli tarafından okunması gerekiyor (`docs/VERI.md`).
 4. Ödeme: sandbox testi, gerçek alıcı bilgileri, sonra `PAYMENTS_ENABLED`.
 5. Yasal metinler taslak.
-6. Sıradaki büyük adım "hane halkı": davet, paylaşılan hayale âmin, birlikte açılan mektup; ardından Ramazan modu (Ramazan 8 Şubat 2027). Yapılmayan plan özellikleri: Cuma özeti cron'u, paylaşım kartı, AI analiz, aile paylaşımı.
+6. Sıradaki büyük adım Ramazan modu (Ramazan 8 Şubat 2027). Yapılmayan plan özellikleri: Cuma özeti cron'u, paylaşım kartı, AI analiz, aile paylaşımı.
 7. `docker-compose.yml` olmayan Dockerfile'lara bakıyor.
 8. `npm audit`: büyük sürüm yükseltmesi isteyen uyarılar var (iyzipay → request, node-cron, zod).
 

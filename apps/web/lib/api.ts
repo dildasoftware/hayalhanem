@@ -27,6 +27,9 @@ import type {
   UpdateIntentionInput,
   JournalEntry,
   CreateJournalEntryInput,
+  Household,
+  HouseholdLetterDetail,
+  InvitePreview,
 } from '@hayalhanem/shared';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api';
@@ -89,8 +92,12 @@ export async function getDreams(
   return fetchApi<PaginatedResponse<Dream>>(`/dreams?${params.toString()}`);
 }
 
-/** Hayal, adımları ve hatırlatma geçmişi */
-export type DreamDetail = Dream & { reminders: Reminder[]; steps: DreamStep[] };
+/** Hayal, adımları, hatırlatma geçmişi ve hane halkından âmin diyenler */
+export type DreamDetail = Dream & {
+  reminders: Reminder[];
+  steps: DreamStep[];
+  amens: string[];
+};
 
 /**
  * ID'ye göre tek bir hayal çeker.
@@ -226,6 +233,85 @@ export async function updateJournalEntry(
 
 export async function deleteJournalEntry(id: string): Promise<ApiResponse> {
   return fetchApi(`/journal/${id}`, { method: 'DELETE' });
+}
+
+// ─── Hane halkı ───────────────────────────────────────────────────────────────
+
+/** Kullanıcının hanesi; hanesi yoksa data null döner */
+export async function getHousehold(): Promise<ApiResponse<Household | null>> {
+  return fetchApi('/household');
+}
+
+export async function createHousehold(name: string): Promise<ApiResponse> {
+  return fetchApi('/household', { method: 'POST', body: JSON.stringify({ name }) });
+}
+
+export async function renameHousehold(name: string): Promise<ApiResponse> {
+  return fetchApi('/household', { method: 'PATCH', body: JSON.stringify({ name }) });
+}
+
+/** Yeni davet bağlantısı; öncekini geçersiz kılar */
+export async function createInvite(): Promise<
+  ApiResponse<{ code: string; expires_at: string }>
+> {
+  return fetchApi('/household/invite', { method: 'POST' });
+}
+
+export async function closeInvite(): Promise<ApiResponse> {
+  return fetchApi('/household/invite', { method: 'DELETE' });
+}
+
+export async function getInvite(code: string): Promise<ApiResponse<InvitePreview>> {
+  return fetchApi(`/household/invite/${encodeURIComponent(code)}`);
+}
+
+export async function joinHousehold(code: string): Promise<ApiResponse> {
+  return fetchApi('/household/join', { method: 'POST', body: JSON.stringify({ code }) });
+}
+
+/** Kendi id'nle çağrılırsa haneden ayrılırsın */
+export async function removeMember(userId: string): Promise<ApiResponse> {
+  return fetchApi(`/household/members/${userId}`, { method: 'DELETE' });
+}
+
+export async function shareDream(dreamId: string, shared: boolean): Promise<ApiResponse> {
+  return fetchApi(`/household/dreams/${dreamId}/share`, {
+    method: 'PUT',
+    body: JSON.stringify({ shared }),
+  });
+}
+
+export async function sayAmen(dreamId: string): Promise<ApiResponse> {
+  return fetchApi(`/household/dreams/${dreamId}/amen`, { method: 'POST' });
+}
+
+export async function createLetter(
+  title: string,
+  opens_on: string,
+): Promise<ApiResponse<{ id: string }>> {
+  return fetchApi('/household/letters', {
+    method: 'POST',
+    body: JSON.stringify({ title, opens_on }),
+  });
+}
+
+export async function getLetter(id: string): Promise<ApiResponse<HouseholdLetterDetail>> {
+  return fetchApi(`/household/letters/${id}`);
+}
+
+export async function deleteLetter(id: string): Promise<ApiResponse> {
+  return fetchApi(`/household/letters/${id}`, { method: 'DELETE' });
+}
+
+export async function savePage(id: string, content: string): Promise<ApiResponse> {
+  return fetchApi(`/household/letters/${id}/page`, {
+    method: 'PUT',
+    body: JSON.stringify({ content }),
+  });
+}
+
+export async function deletePage(id: string): Promise<ApiResponse> {
+  return fetchApi(`/household/letters/${id}/page`, { method: 'DELETE' });
 }
 
 // ─── Auth API ─────────────────────────────────────────────────────────────────

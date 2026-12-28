@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase, isDemoMode } from '../../lib/supabase';
 import { registerUser } from '../../lib/api';
+import { nextPath } from '../../lib/nextPath';
 import Input from '../ui/Input';
 import Button from '../ui/Button';
 import Notice from '../ui/Notice';
@@ -51,7 +52,8 @@ export default function RegisterForm() {
         );
       }
 
-      router.push('/dashboard');
+      const next = new URLSearchParams(window.location.search).get('devam');
+      router.push(nextPath(next) ?? '/dashboard');
       router.refresh();
     } catch (err: any) {
       setError(err.message || 'Kayıt olurken bir hata oluştu.');

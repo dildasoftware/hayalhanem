@@ -62,7 +62,8 @@ export interface World {
   /** Hayal bahçesi; focus verilirse "fidan" bakışı o ağaca yaklaşır */
   setGarden(trees: GardenTree[], focus?: string): void;
   /** Pencereden çıkan ışığı ekrandaki yere uçurur; yerine varınca çözülür */
-  release(x: number, y: number, seconds?: number): Promise<void>;
+  /** Işık göğe yükselir; `tree` verilirse pencereden değil o ağaçtan çıkar */
+  release(x: number, y: number, tree?: string): Promise<void>;
   pointer(x: number, y: number): void;
   /** Ekranda dokunulan yer suya denk gelirse halka açar */
   ripple(x: number, y: number): void;
@@ -650,13 +651,14 @@ export async function createWorld(
     setGarden(trees, focus) {
       garden.set(trees, focus);
     },
-    release(x, y, seconds = 4.6) {
+    release(x, y, tree) {
       const node = makeOrb(true);
       const from = house.localToWorld(new THREE.Vector3(0, 4.3, 5.1));
+      if (tree) garden.each((id, light) => id === tree && from.copy(light));
       node.position.copy(from);
       lightGroup.add(node);
       return new Promise((done) => {
-        flight = { node, from, x, y, start: clock, dur: seconds, done };
+        flight = { node, from, x, y, start: clock, dur: 4.6, done };
       });
     },
     pointer(x, y) {

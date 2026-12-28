@@ -8,12 +8,14 @@ import Logo from './Logo';
 import MobileNav from './MobileNav';
 
 /** Üstü koyu olan sayfalar */
-const NIGHT_PAGES = ['/', '/dashboard', '/hayal-yaz', '/ilham'];
+const NIGHT_PAGES = ['/', '/dashboard', '/hayal-yaz', '/ilham', '/hane'];
+const NIGHT_PREFIXES = ['/hayal/', '/hane/', '/davet/'];
 
 export default function Header() {
   const pathname = usePathname();
   const { user, loading, signOut } = useAuth();
-  const night = NIGHT_PAGES.includes(pathname) || pathname.startsWith('/hayal/');
+  const night =
+    NIGHT_PAGES.includes(pathname) || NIGHT_PREFIXES.some((p) => pathname.startsWith(p));
 
   return (
     <header className={`absolute inset-x-0 top-0 z-30 ${night ? 'gece text-white' : ''}`}>

@@ -9,8 +9,9 @@ export default function FaqPage() {
     <InfoPage title="Sık sorulan sorular">
       <h2>Yazdıklarımı kim okuyabilir?</h2>
       <p>
-        Diğer kullanıcılar okuyamaz. Yazıların veritabanında hesabına bağlı olarak
-        saklanır; sistemi işleten kişinin teknik erişimi vardır. Ayrıntılar{' '}
+        Diğer kullanıcılar okuyamaz. Hanenle paylaştığın hayalin yalnızca adı ve ağacı
+        hane halkına görünür. Yazıların veritabanında hesabına bağlı olarak saklanır;
+        sistemi işleten kişinin teknik erişimi vardır. Ayrıntılar{' '}
         <Link href="/gizlilik">gizlilik politikasında</Link>.
       </p>
       <h2>Mühürlediğim hayali değiştirebilir miyim?</h2>
@@ -22,6 +23,11 @@ export default function FaqPage() {
       <p>
         Yalnızca tamamladığın adımlarla. Bir hayale en fazla 12 adım ekleyebilirsin.
         İbadetlerin, niyetlerin ve günlüğün puana çevrilmez.
+      </p>
+      <h2>Haneden ayrılırsam ne olur?</h2>
+      <p>
+        Paylaştığın hayaller yeniden yalnızca senin olur. Ortak mektuplara yazdığın
+        sayfalar hanede kalır; istemiyorsan ayrılmadan önce silebilirsin.
       </p>
       <h2>Hatırlatma e-postası gelmezse ne yapmalıyım?</h2>
       <p>

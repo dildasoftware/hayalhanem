@@ -19,7 +19,7 @@ export type { GardenTree, SkyLight };
 export interface WorldHandle {
   setProgress(p: number): void;
   setPhase(p: number): void;
-  release(x: number, y: number): Promise<void>;
+  release(x: number, y: number, tree?: string): Promise<void>;
 }
 
 interface Props {
@@ -303,9 +303,9 @@ const World = forwardRef<WorldHandle, Props>(function World(
       setPhase(p) {
         engine.current?.setPhase(p);
       },
-      release(x, y) {
+      release(x, y, tree) {
         return engine.current && !reduced
-          ? engine.current.release(x, y)
+          ? engine.current.release(x, y, tree)
           : Promise.resolve();
       },
     }),

@@ -20,6 +20,7 @@ import Envelope from './Envelope';
 import { WAIT_PHASE } from '../../lib/moon';
 import Moon from '../scene/Moon';
 import World from '../world/World';
+import DreamSharing from './DreamSharing';
 import Steps from './Steps';
 
 type Answer = Exclude<ReminderResponse, 'no_response'>;
@@ -175,9 +176,17 @@ export default function DreamDetail({
           <Envelope
             key={dream.id}
             sealed={sealed}
-            returnsAt={firstReminder ?? null}
-            content={dream.content}
-          />
+            note={
+              <>
+                {firstReminder && `${formatDate(firstReminder)} günü sana dönecek. `}
+                Beklemek istemezsen mührü kırıp şimdi okuyabilirsin.
+              </>
+            }
+          >
+            <p className="satirli whitespace-pre-wrap break-words text-xl md:text-2xl">
+              {dream.content}
+            </p>
+          </Envelope>
         </div>
       </div>
 
@@ -216,6 +225,15 @@ export default function DreamDetail({
               </div>
             )}
           </section>
+        )}
+
+        {dream.status !== 'abandoned' && (
+          <DreamSharing
+            dreamId={id}
+            householdId={dream.household_id}
+            amens={dream.amens}
+            onChange={reload}
+          />
         )}
 
         {dream.reminders.length > 0 && (

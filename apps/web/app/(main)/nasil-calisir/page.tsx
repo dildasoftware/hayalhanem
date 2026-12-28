@@ -31,6 +31,12 @@ export default function HowItWorksPage() {
         Seçtiğin ayda bir e-posta alırsın. Hayalinin gerçekleştiğini, yolda olduğunu ya da
         henüz zamanı olmadığını işaretler, dilersen kendine bir not bırakırsın.
       </p>
+      <h2>Haneni kur</h2>
+      <p>
+        Aileni ya da dostlarını bir bağlantıyla çağır. Paylaştığınız hayaller ortak bir
+        bahçede büyür, birbirinize âmin dersiniz. Birlikte bir mektup yazın; seçtiğiniz
+        gün hepinize aynı anda açılsın.
+      </p>
       <h2>Niyetini diri tut</h2>
       <p>
         Her gün, her Cuma, ayda bir ya da kandillerde tekrarlanan niyetler ekle. Günlüğüne

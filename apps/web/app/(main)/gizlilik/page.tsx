@@ -15,7 +15,10 @@ export default function PrivacyPage() {
         <li>
           Hesap bilgilerin: adın, e-posta adresin ve şifrenin geri çevrilemeyen özeti
         </li>
-        <li>Yazdıkların: hayallerin, hatırlatma yanıtların, niyetlerin ve günlüğün</li>
+        <li>
+          Yazdıkların: hayallerin, hatırlatma yanıtların, niyetlerin, günlüğün ve hane
+          mektuplarına yazdığın sayfalar
+        </li>
         <li>Teknik kayıtlar: istek zamanı ve IP adresi gibi güvenlik kayıtları</li>
       </ul>
       <p>
@@ -37,8 +40,10 @@ export default function PrivacyPage() {
       <p>Bu sağlayıcıların sunucuları yurt dışında olabilir.</p>
       <h2>Kim erişebilir?</h2>
       <p>
-        Diğer kullanıcılar yazdıklarını göremez. Veriler uçtan uca şifreli değildir;
-        sistemi işleten kişinin teknik erişimi vardır.
+        Diğer kullanıcılar yazdıklarını göremez. Bir haneye katılırsan oradakiler adını,
+        paylaşmayı seçtiğin hayallerin adını ve ağacını, âminlerini ve ortak mektuplara
+        yazdığın sayfaları (açılış gününden sonra) görür. Veriler uçtan uca şifreli
+        değildir; sistemi işleten kişinin teknik erişimi vardır.
       </p>
       <h2>Hakların</h2>
       <p>

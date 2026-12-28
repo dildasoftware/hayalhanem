@@ -16,6 +16,7 @@ import {
   type User,
 } from '@hayalhanem/shared';
 import { todayIstanbul } from './date';
+import { demoAmens, demoHousehold, type DemoHousehold } from './demoHousehold';
 
 interface DemoDb {
   user: User;
@@ -25,6 +26,7 @@ interface DemoDb {
   reminders: Reminder[];
   intentions: Intention[];
   journal: JournalEntry[];
+  household: DemoHousehold | null;
 }
 
 const KEY = 'hayalhanem-demo-v1';
@@ -78,6 +80,7 @@ function emptyDb(): DemoDb {
     reminders: [],
     intentions: [],
     journal: [],
+    household: null,
   };
 }
 
@@ -146,10 +149,31 @@ export async function demoApi(
     const steps = db.steps.filter((s) => s.dream_id === d.id);
     return {
       ...d,
+      household_id: d.household_id ?? null,
       steps_total: steps.length,
       steps_done: steps.filter((s) => s.done_at).length,
     };
   };
+  if (resource === 'household') {
+    return ok(
+      demoHousehold(
+        db,
+        db.dreams.map(counted),
+        (dreamId, householdId) => {
+          find(db.dreams, dreamId, 'Hayal').household_id = householdId;
+        },
+        {
+          method: options.method ?? 'GET',
+          path: path.split('/').slice(2),
+          body,
+          today,
+        },
+        (message) => {
+          throw new DemoError(message);
+        },
+      ),
+    );
+  }
   if (resource === 'dreams' && action === 'steps') {
     if (find(db.dreams, id, 'Hayal').status !== 'active')
       throw new DemoError('Bu hayalin adımları artık değiştirilemez.');
@@ -204,6 +228,7 @@ export async function demoApi(
           ...counted(dream),
           reminders: db.reminders.filter((r) => r.dream_id === id),
           steps: db.steps.filter((s) => s.dream_id === id),
+          amens: demoAmens(db.household, dream),
         });
       }
       const status = params.get('status');
@@ -231,6 +256,7 @@ export async function demoApi(
         status: 'active',
         fulfilled_at: null,
         is_private: true,
+        household_id: null,
         tags: [],
         created_at: now,
       };

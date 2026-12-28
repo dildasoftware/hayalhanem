@@ -27,7 +27,7 @@ const FEATURES: Record<PaidPlan, { text: string; ready: boolean }[]> = {
   oak: [
     { text: 'Çiçek planındaki her şey', ready: true },
     { text: 'Yapay zekâ ile hayal analizi', ready: false },
-    { text: '3 kişilik aile paylaşımı', ready: false },
+    { text: 'Planını ailenden 3 kişiyle paylaşma', ready: false },
   ],
 };
 

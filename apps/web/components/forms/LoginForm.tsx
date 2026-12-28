@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { nextPath } from '../../lib/nextPath';
 import { supabase } from '../../lib/supabase';
 import Input from '../ui/Input';
 import Button from '../ui/Button';
@@ -34,9 +35,8 @@ export default function LoginForm() {
       }
 
       if (data.session) {
-        // Yalnızca site içi adrese dön ('//site.com' dış adrestir)
         const next = new URLSearchParams(window.location.search).get('devam');
-        router.push(next && /^\/(?![\/\\])/.test(next) ? next : '/dashboard');
+        router.push(nextPath(next) ?? '/dashboard');
         router.refresh();
       }
     } catch (err: any) {
