@@ -133,6 +133,10 @@ const World = forwardRef<WorldHandle, Props>(function World(
     onTree,
     onLive,
   };
+  // Sayfadaki örtüler sahnenin ışığına uyar (globals.css)
+  useEffect(() => {
+    if (showHour) document.documentElement.dataset.saat = showHour;
+  }, [showHour]);
   const state = useRef(latest);
   state.current = latest;
   const ready = !!now;

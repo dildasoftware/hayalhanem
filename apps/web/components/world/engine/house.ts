@@ -442,7 +442,17 @@ export function createDock(u: Shared, wood: THREE.Material, glow: THREE.Texture)
   boat.position.set(-2.1, 0, L - 3.4);
   boat.rotation.y = 0.16;
   dock.add(boat);
-  return { dock, lamp, light, boat };
+  return {
+    dock,
+    lamp,
+    light,
+    boat,
+    /** Fener gündüz sönük durur */
+    glow(on: number) {
+      flame.visible = on > 0.03;
+      halo.material.opacity = 0.55 * on;
+    },
+  };
 }
 
 /** Karşı kıyıda ışığı yanan küçük cami */
@@ -479,6 +489,7 @@ export function createMosque(glow: THREE.Texture) {
     ],
     lit,
   );
+  const halos: THREE.SpriteMaterial[] = [];
   for (const [x, y, s] of [
     [6.6, 13.6, 9],
     [0, 2.6, 15],
@@ -494,9 +505,19 @@ export function createMosque(glow: THREE.Texture) {
     );
     halo.position.set(x, y, 5);
     halo.scale.setScalar(s);
+    halos.push(halo.material);
     g.add(halo);
   }
   g.position.set(7, 0.6, -112);
   g.rotation.y = 0.2;
-  return g;
+  const warm = lit.color.clone();
+  const day = new THREE.Color(0x39332c);
+  return {
+    mosque: g,
+    /** Gündüz pencereleri söner */
+    light(on: number) {
+      lit.color.copy(day).lerp(warm, on);
+      for (const h of halos) h.opacity = 0.4 * on;
+    },
+  };
 }

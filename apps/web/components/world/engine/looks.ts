@@ -16,6 +16,11 @@ const raw = {
     glow: 1,
     moon: 1,
     cloud: 0.42,
+    haze: 1,
+    puff: 0,
+    bloom: 0.34,
+    exposure: 1.12,
+    grade: [1.04, 1.03, 0],
     sun: null,
   },
   seher: {
@@ -31,22 +36,32 @@ const raw = {
     glow: 1.5,
     moon: 0.12,
     cloud: 0.75,
+    haze: 0.75,
+    puff: 0.7,
+    bloom: 0.26,
+    exposure: 1.08,
+    grade: [1.12, 1.06, 0.35],
     sun: [-0.02, 0.085, -1],
   },
   gunduz: {
-    zenith: 0x2a63b4,
-    horizon: 0xbcd6ea,
-    fog: 0xaac4da,
-    key: 0xfff0d6,
-    keyPower: 3.2,
-    ambient: 0xa9c4e6,
-    ambientPower: 1.7,
+    zenith: 0x1557b8,
+    horizon: 0x8fc4ee,
+    fog: 0x9cc3e6,
+    key: 0xffe0b0,
+    keyPower: 4.4,
+    ambient: 0xa4c0e4,
+    ambientPower: 1.3,
     stars: 0,
-    lamp: 0.12,
+    lamp: 0,
     glow: 0.7,
     moon: 0,
-    cloud: 0.85,
-    sun: [0.75, 0.62, 0.35],
+    cloud: 0.35,
+    haze: 0.34,
+    puff: 1,
+    bloom: 0.1,
+    exposure: 1.02,
+    grade: [1.2, 1.1, 0.5],
+    sun: [-0.74, 0.44, 0.46],
   },
   aksam: {
     zenith: 0x1c2b5e,
@@ -61,6 +76,11 @@ const raw = {
     glow: 1.3,
     moon: 0.5,
     cloud: 0.7,
+    haze: 0.85,
+    puff: 0.55,
+    bloom: 0.32,
+    exposure: 1.12,
+    grade: [1.06, 1.04, 0.2],
     sun: [0.3, 0.05, -1],
   },
 } as const;
@@ -76,6 +96,14 @@ export interface Look {
   glow: number;
   moon: number;
   cloud: number;
+  /** Uzaklık pusunun yoğunluğu */
+  haze: number;
+  /** Kümülüs bulutları */
+  puff: number;
+  bloom: number;
+  exposure: number;
+  /** Renk ayarı: doygunluk, karşıtlık, sıcaklık */
+  grade: THREE.Vector3;
   sun: THREE.Vector3 | null;
 }
 
@@ -93,6 +121,11 @@ export const LOOKS = Object.fromEntries(
       glow: v.glow,
       moon: v.moon,
       cloud: v.cloud,
+      haze: v.haze,
+      puff: v.puff,
+      bloom: v.bloom,
+      exposure: v.exposure,
+      grade: new THREE.Vector3(...v.grade),
       sun: v.sun && new THREE.Vector3(...v.sun).normalize(),
     },
   ]),

@@ -289,7 +289,7 @@ export function createGarden(
               (0.92 + 0.08 * Math.sin(time * 1.9 + p.seed)),
           );
           p.spark.material.color.setRGB(1, 0.86 - p.bloom * 0.2, 0.6 - p.bloom * 0.36);
-          p.spark.material.opacity = Math.min(p.h, 1) * (0.3 + 0.6 * lamp);
+          p.spark.material.opacity = Math.min(p.h, 1) * (0.1 + 0.8 * lamp);
         }
       });
       for (const x of [...young, ...grown]) x.instanceMatrix.needsUpdate = true;

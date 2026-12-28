@@ -15,7 +15,7 @@ export function createSky(u: Shared, moonMap: THREE.Texture, glow: THREE.Texture
       vertexShader:
         'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       fragmentShader: /* glsl */ `
-        varying vec3 vD;uniform vec3 uZenith,uHorizon,uFog,uKeyDir,uKey;uniform float uTime,uStars,uGlow,uCloud;
+        varying vec3 vD;uniform float uHaze;uniform vec3 uZenith,uHorizon,uFog,uKeyDir,uKey;uniform float uTime,uStars,uGlow,uCloud,uPuff;
         ${NOISE}
         void main(){
           vec3 d=normalize(vD);float h=max(d.y,0.);
@@ -23,18 +23,38 @@ export function createSky(u: Shared, moonMap: THREE.Texture, glow: THREE.Texture
           float a=max(dot(d,uKeyDir),0.);
           c+=uKey*(pow(a,6.)*.05+pow(a,42.)*.16)*uGlow;
           // Samanyolu: eğik bir kuşak, içinde toz bulutları
-          vec3 eksen=normalize(vec3(.86,-.42,-.27));
-          float b=dot(d,eksen);vec2 q=vec2(atan(d.x,-d.z),d.y)*3.2;
-          float toz=fbm(q*2.1+7.);
-          float kusak=exp(-b*b*26.)*smoothstep(.02,.35,h);
-          c+=kusak*(vec3(.30,.36,.62)*pow(fbm(q*1.3),1.5)+vec3(.42,.3,.36)*pow(toz,3.))*uStars*1.05*smoothstep(.72,.35,toz*.9+.1);
+          if(uStars>.01){
+            vec3 eksen=normalize(vec3(.86,-.42,-.27));
+            float b=dot(d,eksen);vec2 q=vec2(atan(d.x,-d.z),d.y)*3.2;
+            float toz=fbm(q*2.1+7.);
+            float kusak=exp(-b*b*26.)*smoothstep(.02,.35,h);
+            c+=kusak*(vec3(.30,.36,.62)*pow(fbm(q*1.3),1.5)+vec3(.42,.3,.36)*pow(toz,3.))*uStars*1.05*smoothstep(.72,.35,toz*.9+.1);
+          }
           // İnce yüksek bulutlar ay ışığını kenarından geçirir
           vec2 k=d.xz/(d.y+.16)*vec2(.9,1.5)+vec2(uTime*.006,0.);
           float f=fbm(k+fbm(k*1.7+uTime*.004)*.7);
           float bulut=smoothstep(.62-uCloud*.22,.92,f)*smoothstep(.015,.2,d.y);
           vec3 isik=mix(uHorizon,uZenith,.35)*1.15+uKey*(.05+pow(a,5.)*.42);
           c=mix(c,isik,bulut*.78);
-          c=mix(c,uFog,smoothstep(.09,-.01,d.y)*.85);
+          // Kümülüs: tepesi güneşte parlak, tabanı gökten mavi gölgeli yığınlar
+          if(uPuff>.01&&d.y>.01){
+            vec2 p=d.xz/(d.y+.2)*1.15+vec2(uTime*.0045,2.7);
+            vec2 gun=normalize(uKeyDir.xz+1e-4);
+            float buk=fbm(p*3.1+uTime*.003);
+            float ac=fbm(p)*.72+buk*.34;
+            float yer=smoothstep(.53,.7,ac);
+            if(yer>.001){
+              // Güneş yönündeki yoğunluk arttıkça o nokta gölgede kalır
+              float ust=fbm(p+gun*.16)*.72+fbm((p+gun*.07)*3.1+uTime*.003)*.34;
+              float isikli=clamp(.62+(ac-ust)*4.2,0.,1.);
+              vec3 golge=mix(uZenith,uHorizon,.72)*.86+uKey*.045;
+              vec3 parlak=uHorizon*.5+mix(vec3(dot(uKey,vec3(.33))),uKey,.55)*.27;
+              vec3 yigin=mix(golge,parlak,isikli)*(1.-.16*smoothstep(.72,1.,ac));
+              yigin+=uKey*pow(a,8.)*.25*(1.-smoothstep(.6,.8,ac));
+              c=mix(c,yigin,yer*uPuff*smoothstep(.02,.14,d.y)*.96);
+            }
+          }
+          c=mix(c,uFog,smoothstep(.09,-.01,d.y)*(.35+.5*min(uHaze,1.)));
           c+=(hash21(gl_FragCoord.xy)-.5)/255.;
           gl_FragColor=vec4(c,1.);
           #include <tonemapping_fragment>

@@ -18,6 +18,8 @@ export const createUniforms = () => ({
   uGlow: { value: 1 },
   uStars: { value: 1 },
   uCloud: { value: 0.5 },
+  uHaze: { value: 1 },
+  uPuff: { value: 0 },
   /** x, z ve doğduğu an */
   uRipples: {
     value: Array.from({ length: RIPPLES }, () => new THREE.Vector3(0, 0, -99)),
@@ -34,10 +36,11 @@ float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*vnoise(p);p=mat2(1.6
 
 /** Uzaklık sisi ve göl üstünde yatan alçak pus */
 export const HAZE = /* glsl */ `
+uniform float uHaze;
 vec3 haze(vec3 col, vec3 wp, vec3 fogColor){
   float d=distance(wp,cameraPosition);
-  float far=1.-exp(-d*d*.0000034);
-  float low=exp(-max(wp.y,0.)/9.)*smoothstep(45.,230.,d)*.72;
+  float far=1.-exp(-d*d*.0000034*uHaze);
+  float low=exp(-max(wp.y,0.)/9.)*smoothstep(45.,230.,d)*.72*uHaze;
   return mix(col,fogColor,clamp(max(far,low),0.,1.));
 }
 `;

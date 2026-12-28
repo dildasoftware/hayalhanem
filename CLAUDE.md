@@ -65,6 +65,9 @@ npm run test         # API (Jest) + veritabanı şeması (node:test, PGlite)
   - **Hayal bahçesi** (ürünün farkı): her hayal bir ağaç. Büyüme kuralı tek yerde, `packages/shared/types/growth.ts`: yalnızca tamamlanan adım sayısına bakar, adım eklemek ağacı küçültmez. Çizimi `engine/garden.ts`; `bahce` tüm bahçe, `fidan` tek ağaca yakın bakış. İbadet puana ya da yarışa çevrilmez.
   - 3B yoksa hayal sayfasında `public/dunya/agac-<evre>.webp` görünür. Bahçede en fazla 14 ağaç çizilir, hepsi defterde listelenir.
   - Üst üste binen yapışkan sahne için negatif margin değil grid (`[grid-area:1/1]`) kullan; margin sahneyi alttaki bölüme taşırıyor.
+  - Işık `engine/looks.ts` içinde: her saatin gök, pus (`haze`), kümülüs (`puff`), parlama ve renk ayarı (`grade`) orada. Gündüz ferah ve berrak kalmalı; pusu ya da parlamayı artırmak karı yakıyor.
+  - Son renk ayarı `engine/grade.ts` (yalnızca büyük ekranda). Suyun kıyıda turkuaza dönmesi `depthMap()` ile. Sahne değişince `public/dunya/*.webp` bekleme görselleri de yeniden üretilmeli.
+  - `World` saati `<html data-saat>` olarak yazar; `.perde` ve `.ortu` gündüz buna göre açılır.
   - Mevsim, saat ve ay gerçektir: `useNow`, `lib/seasons.ts`, `lib/moon.ts`. Işık renkleri `engine/looks.ts`, kamera noktaları `createWorld.ts` içindeki `WIDE`/`TALL`.
   - Ağaçlar `public/dunya/*.bin`: @dgreenheck/ez-tree (MIT) ile üretilip sıkıştırıldı. Dokular three.js örneklerinden (MIT); ay yüzeyi NASA kaynaklı.
   - Three yalnızca dinamik `import` ile yüklenir; ilk sayfa paketine sokma. Yeni geometri eklerken telefonda `small` dalını da düşün.

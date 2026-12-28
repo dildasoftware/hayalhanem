@@ -5,7 +5,12 @@ import { HAZE, RIPPLES, type Shared } from './shared';
 /** Yansımaya girmeyen ince ayrıntılar bu katmanda durur */
 export const DETAIL_LAYER = 1;
 
-export function createWater(u: Shared, normals: THREE.Texture, size: number) {
+export function createWater(
+  u: Shared,
+  normals: THREE.Texture,
+  depth: THREE.Texture,
+  size: number,
+) {
   normals.wrapS = normals.wrapT = THREE.RepeatWrapping;
   const shader = {
     name: 'Gol',
@@ -14,12 +19,13 @@ export function createWater(u: Shared, normals: THREE.Texture, size: number) {
       tDiffuse: { value: null },
       textureMatrix: { value: null },
       uNormals: { value: null },
+      uDepth: { value: null },
     },
     vertexShader: /* glsl */ `
       uniform mat4 textureMatrix;varying vec4 vP;varying vec3 vW;
       void main(){vP=textureMatrix*vec4(position,1.);vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D tDiffuse,uNormals;uniform float uTime;uniform vec3 uKeyDir,uKey,uFog,uHorizon,color;uniform vec3 uRipples[${RIPPLES}];
+      uniform sampler2D tDiffuse,uNormals,uDepth;uniform float uTime,uStars;uniform vec3 uKeyDir,uKey,uFog,uHorizon,uZenith,color;uniform vec3 uRipples[${RIPPLES}];
       varying vec4 vP;varying vec3 vW;
       ${HAZE}
       vec3 dalga(vec2 p){
@@ -47,7 +53,13 @@ export function createWater(u: Shared, normals: THREE.Texture, size: number) {
         vec4 p=vP;p.xy+=vec2(N.x*.55,abs(N.z)*-1.05)*vP.w*mix(.42,.9,smoothstep(5.,90.,D))*.38;
         vec3 yansima=texture2DProj(tDiffuse,p).rgb;
         float f=.05+.95*pow(1.-max(dot(V,N),0.),3.6);
-        vec3 c=mix(color*(uHorizon*.9+.02),yansima*.94,clamp(f*1.08,0.,1.));
+        // Gündüz su kendi rengini gösterir: açıkta derin mavi, kıyıda turkuaz
+        float gun=smoothstep(.35,0.,uStars);
+        float sig=texture2D(uDepth,vec2((vW.x+170.)/340.,(vW.z+190.)/230.)).r*smoothstep(45.,30.,abs(vW.z+15.)-20.);
+        vec3 derin=mix(color*(uHorizon*.9+.02),mix(vec3(.004,.05,.085),vec3(.05,.21,.2),smoothstep(.0,.85,sig))*(uHorizon*.7+uKey*.16),gun);
+        vec3 c=mix(derin,yansima*.94,clamp(f*1.08,0.,1.)*mix(1.,.86,gun));
+        // Kıpırdayan suda gökten kopan mavi pırıltı
+        c+=gun*uKey*.02*smoothstep(.55,.9,t.x*2.+t.y)*smoothstep(90.,6.,D);
         // Ayın göle düşen yolu
         vec3 H=normalize(uKeyDir+V);vec3 M=normalize(vec3(egim.x*1.9,1.,egim.y*1.9));
         c+=uKey*pow(max(dot(M,H),0.),420.)*1.5;
@@ -69,6 +81,7 @@ export function createWater(u: Shared, normals: THREE.Texture, size: number) {
   const m = water.material as THREE.ShaderMaterial;
   Object.assign(m.uniforms, u);
   m.uniforms.uNormals = { value: normals };
+  m.uniforms.uDepth = { value: depth };
   (water as unknown as { camera: THREE.Camera }).camera?.layers.set(0);
   return water;
 }

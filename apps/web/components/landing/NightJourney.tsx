@@ -11,7 +11,7 @@ import {
 } from 'framer-motion';
 import { todayIstanbul } from '../../lib/date';
 import { phaseOf } from '../../lib/moon';
-import { monthAfter, seasonOf } from '../../lib/seasons';
+import { monthAfter, seasonOf, type Hour } from '../../lib/seasons';
 import SoundToggle from '../world/SoundToggle';
 import World, { type SkyLight, type WorldHandle } from '../world/World';
 import ReleaseDream, { STAR_AT } from './ReleaseDream';
@@ -40,6 +40,8 @@ const STOPS = [
 ];
 /** Durakların kaydırma ilerlemesindeki merkezleri */
 const CENTERS = [0.27, 0.46, 0.65, 0.84];
+/** Yolculuk boyunca bir gün de geçer: akşam, gece, gündüz ve hayalin açtığı seher */
+const HOURS: Hour[] = ['aksam', 'gece', 'gunduz', 'seher'];
 /** Bu noktadan sonra gökte bir hayal ışığı durur */
 const DREAM_FROM = 0.12;
 
@@ -75,6 +77,7 @@ function Stop({
 /**
  * Ana sayfanın sahnesi. Kaydırdıkça bir yıl geçer: kamera gölün üstünde ilerler, yıldızlar
  * döner, ay evrelerini tamamlar, mevsimler ziyaretçinin gerçek takvimine göre değişir.
+ * İlk kare ziyaretçinin gerçek saatindedir.
  */
 export default function NightJourney() {
   const track = useRef<HTMLElement>(null);
@@ -93,7 +96,6 @@ export default function NightJourney() {
     offset: ['start start', 'end end'],
   });
   const [stop, setStop] = useState(-1);
-  const [dawn, setDawn] = useState(false);
   const [released, setReleased] = useState(false);
   const [away, setAway] = useState(false);
 
@@ -103,7 +105,6 @@ export default function NightJourney() {
     const elapsed = Math.min(Math.max(0, (p - 0.14) / 0.7), 1) * 12;
     world.current?.setPhase((startPhase.current + elapsed) % 1);
     setStop(CENTERS.findLastIndex((c) => p > c - 0.095));
-    setDawn(p > 0.8);
     setAway(p > DREAM_FROM);
   });
 
@@ -129,7 +130,8 @@ export default function NightJourney() {
         <World
           ref={world}
           view="yolculuk"
-          hour={dawn ? 'seher' : 'gece'}
+          // Kapıda ziyaretçinin kendi saati; hayal bırakılınca ışığı görünsün diye akşam iner
+          hour={stop < 0 ? (released ? 'aksam' : undefined) : HOURS[stop]}
           season={season}
           lights={lights}
         />

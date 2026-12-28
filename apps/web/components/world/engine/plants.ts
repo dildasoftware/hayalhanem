@@ -125,6 +125,8 @@ export function treeMaterials(
       .replace(
         '#include <opaque_fragment>',
         `vec3 bak=normalize(vWp-cameraPosition);
+        // Gölgedeki yaprak da ışığın bir kısmını geçirir
+        outgoingLight+=diffuseColor.rgb*uKey*.085;
         // Ay ışığı yaprağın içinden süzülür
         outgoingLight+=diffuseColor.rgb*uKey*pow(max(dot(bak,uKeyDir),0.),5.)*.5;
         // Gerçekleşen hayalin dallarında kandil gibi ışıklar
@@ -237,18 +239,19 @@ export function createForest(u: Shared, atlas: THREE.Texture, count: number) {
       uniforms: { ...u, map: { value: atlas } },
       side: THREE.DoubleSide,
       vertexShader: /* glsl */ `
-        attribute vec3 aAt,aInfo;uniform float uTime;varying vec2 vUv;varying vec3 vW;varying float vS,vY;
+        attribute vec3 aAt,aInfo;uniform float uTime;varying vec2 vUv;varying vec3 vW;varying float vS,vY,vYan;uniform vec3 uKeyDir;
         void main(){
           vec3 yon=normalize(vec3(cameraPosition.x-aAt.x,0.,cameraPosition.z-aAt.z));
           vec3 sag=vec3(yon.z,0.,-yon.x);
           float es=sin(uTime*.8+aAt.x*.2)*uv.y*uv.y*.012;
           vW=aAt+(sag*(position.x*1.25+es)+vec3(0.,position.y,0.))*aInfo.x;
           vUv=vec2(uv.x*.5+aInfo.z,uv.y);vS=aInfo.y;vY=uv.y;
+          vYan=position.x*4.*dot(sag,uKeyDir)+dot(yon,uKeyDir)*.55;
           gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);
         }`,
       fragmentShader: /* glsl */ `
         uniform sampler2D map;uniform vec3 uKey,uAmbient,uFog,uKeyDir;uniform float uSnow,uAutumn;
-        varying vec2 vUv;varying vec3 vW;varying float vS,vY;
+        varying vec2 vUv;varying vec3 vW;varying float vS,vY,vYan;
         ${NOISE}${HAZE}
         void main(){
           vec4 t=texture2D(map,vUv);if(t.a<.42)discard;
@@ -256,7 +259,8 @@ export function createForest(u: Shared, atlas: THREE.Texture, count: number) {
           vec3 c=t.rgb*vec3(.5,.74,.62)*(.6+vS*.6);
           c=mix(c,vec3(1.,.55,.14)*l*1.5,uAutumn*step(.72,vS));
           c=mix(c,vec3(.82,.89,1.),uSnow*smoothstep(.06,.2,l+(vnoise(vW.xy*1.7+vW.z)-.5)*.16)*.85);
-          vec3 isik=uAmbient*(.5+vY*.7)+uKey*(.16+.22*vY);
+          float yan=smoothstep(-.5,.9,vYan);
+          vec3 isik=uAmbient*(.32+vY*.62)+uKey*(.05+(.1+.3*vY)*yan+.06*vY);
           gl_FragColor=vec4(haze(c*isik,vW,uFog),1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>

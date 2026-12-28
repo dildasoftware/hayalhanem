@@ -76,22 +76,34 @@
   }
 
   /* 3B sahnenin üstündeki yazı her saatte ve mevsimde okunsun */
+  /* Yazının arkasındaki perde: gece lacivert, gündüz göğün kendi mavisi */
   .perde {
+    --renk: 7 13 36;
     background: linear-gradient(
       to right,
-      rgb(7 13 36 / 0.62),
-      rgb(7 13 36 / 0.34) 34%,
+      rgb(var(--renk) / 0.6),
+      rgb(var(--renk) / 0.34) 34%,
       transparent 60%
     );
+  }
+  [data-saat='gunduz'] .perde {
+    --renk: 8 44 108;
   }
   @media (max-width: 767px) {
     .perde {
       background: linear-gradient(
-        rgb(7 13 36 / 0.6),
-        rgb(7 13 36 / 0.3) 55%,
+        rgb(var(--renk) / 0.6),
+        rgb(var(--renk) / 0.3) 55%,
         transparent 72%
       );
     }
+  }
+  /* Gündüz sahne aydınlık: koyu örtüler incelir, yazı gölgesiyle okunur */
+  [data-saat='gunduz'] .ortu {
+    opacity: 0.74;
+  }
+  [data-saat='gunduz'] .gece :is(h1, h2, p, a) {
+    text-shadow: 0 1px 12px rgb(6 30 78 / 0.55);
   }
 
   .sayfa {

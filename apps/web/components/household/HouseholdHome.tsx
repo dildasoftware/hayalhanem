@@ -103,7 +103,7 @@ export default function HouseholdHome({
           worldRef={world}
         />
         {dream && (
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-gece/80 via-gece/20 to-transparent md:bg-gradient-to-r md:from-gece/80 md:via-gece/40 md:via-35% md:to-65%" />
+          <div className="ortu pointer-events-none absolute inset-0 bg-gradient-to-b from-gece/80 via-gece/20 to-transparent md:bg-gradient-to-r md:from-gece/80 md:via-gece/40 md:via-35% md:to-65%" />
         )}
         <div className="sayfa pointer-events-none relative pt-28">
           {dream ? (

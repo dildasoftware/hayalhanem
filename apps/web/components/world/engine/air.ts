@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { rng, type Shared } from './shared';
+import { HAZE, NOISE, rng, type Shared } from './shared';
 import { DETAIL_LAYER } from './water';
 
 const BOX = new THREE.Vector3(34, 15, 34);
@@ -90,6 +90,114 @@ export function createAir(u: Shared, count: number) {
   };
 }
 
+/** Gündüz gölün üstünde süzülen kuş sürüsü: kanatları gölgelendiricide çırpar */
+export function createBirds(u: Shared, count: number) {
+  const r = rng(83);
+  // Gövde ekseni z; kanat iki parça, uçtaki parça daha geniş savrulur
+  const pos: number[] = [];
+  for (const s of [-1, 1]) {
+    const quad = (a: number[], b: number[], c: number[], d: number[]) =>
+      pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+    quad([0, 0, 0.16], [s * 0.45, 0, 0.12], [s * 0.45, 0, -0.1], [0, 0, -0.14]);
+    quad([s * 0.45, 0, 0.12], [s, 0, -0.08], [s, 0, -0.12], [s * 0.45, 0, -0.1]);
+  }
+  pos.push(-0.06, 0, 0, 0, 0, 0.42, 0.06, 0, 0, -0.05, 0, 0, 0.05, 0, 0, 0, 0, -0.4);
+  const g = new THREE.InstancedBufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  const info = new Float32Array(count * 4);
+  for (let i = 0; i < count; i++) info.set([r(), r(), r(), r()], i * 4);
+  g.setAttribute('aInfo', new THREE.InstancedBufferAttribute(info, 4));
+  g.instanceCount = count;
+  const mesh = new THREE.Mesh(
+    g,
+    new THREE.ShaderMaterial({
+      uniforms: u,
+      side: THREE.DoubleSide,
+      transparent: true,
+      vertexShader: /* glsl */ `
+        attribute vec4 aInfo;uniform float uTime;varying float vU;varying vec3 vW;
+        void main(){
+          // Geniş, eğik bir halka; her kuş kendi hızında ve yüksekliğinde
+          float a=uTime*(.055+aInfo.x*.012)+aInfo.y*1.5-1.1;
+          float R=34.+aInfo.z*16.;
+          vec3 m=vec3(-6.,19.+aInfo.w*8.,-84.);
+          vec3 yer=m+vec3(cos(a)*R*1.5,sin(a*2.+aInfo.x*6.)*2.2,sin(a)*R*.7);
+          vec3 on=normalize(vec3(-sin(a)*1.5,.05,cos(a)*.7));
+          vec3 sag=normalize(cross(on,vec3(0.,1.,0.)));
+          // Bir süre çırpar, bir süre süzülür
+          float cirp=smoothstep(-.3,.5,sin(uTime*.5+aInfo.y*20.));
+          float k=sin(uTime*(7.+aInfo.x*2.)+aInfo.z*20.)*(.15+.5*cirp)+.12;
+          float w=abs(position.x);
+          vec3 p=sag*position.x+on*position.z+vec3(0.,1.,0.)*(w*k+max(w-.45,0.)*k*.9);
+          vU=w;vW=yer+p*(1.05+aInfo.w*.4);
+          gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);
+        }`,
+      fragmentShader: /* glsl */ `
+        varying float vU;varying vec3 vW;uniform vec3 uKey,uAmbient,uFog;uniform float uStars;
+        ${HAZE}
+        void main(){vec3 c=mix(vec3(.72),vec3(.09),smoothstep(.74,.9,vU));
+          gl_FragColor=vec4(haze(c*(uAmbient*.55+uKey*.22),vW,uFog),smoothstep(.45,.2,uStars));
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    }),
+  );
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+/** Bacadan yükselip rüzgârla dağılan duman; kışın ve lambalar yanınca */
+export function createSmoke(u: Shared, at: THREE.Vector3) {
+  const N = 26;
+  const quad = new THREE.PlaneGeometry(1, 1);
+  const g = new THREE.InstancedBufferGeometry();
+  g.index = quad.index;
+  g.setAttribute('position', quad.attributes.position);
+  g.setAttribute('uv', quad.attributes.uv);
+  g.setAttribute(
+    'aId',
+    new THREE.InstancedBufferAttribute(
+      new Float32Array(N).map((_, i) => i / N),
+      1,
+    ),
+  );
+  g.instanceCount = N;
+  const uOn = { value: 0 };
+  const mesh = new THREE.Mesh(
+    g,
+    new THREE.ShaderMaterial({
+      uniforms: { ...u, uAt: { value: at }, uOn },
+      transparent: true,
+      depthWrite: false,
+      vertexShader: /* glsl */ `
+        attribute float aId;uniform float uTime;uniform vec3 uAt;varying vec2 vUv;varying float vT,vI;
+        void main(){
+          float t=fract(aId+uTime*.052);vT=t;vI=aId;vUv=uv;
+          float h=fract(aId*37.7);
+          vec3 c=uAt+vec3(pow(t,1.6)*5.5+sin(t*7.+h*6.28)*.35*t,t*6.8,(h-.5)*1.6*t);
+          float b=mix(.45,3.4,pow(t,.8));
+          vec3 sag=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);
+          vec3 yuk=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);
+          gl_Position=projectionMatrix*viewMatrix*vec4(c+(sag*position.x+yuk*position.y)*b,1.);
+        }`,
+      fragmentShader: /* glsl */ `
+        varying vec2 vUv;varying float vT,vI;uniform vec3 uKey,uAmbient;uniform float uTime,uOn;
+        ${NOISE}
+        void main(){
+          vec2 q=vUv-.5;float r=length(q)*2.;
+          float n=fbm(vUv*2.6+vec2(vI*31.,-uTime*.12));
+          float a=smoothstep(1.,.15,r+(n-.45)*.9)*smoothstep(0.,.06,vT)*pow(1.-vT,1.5);
+          if(a<.004)discard;
+          gl_FragColor=vec4(vec3(.72,.74,.78)*(uAmbient*.62+uKey*(.12+.12*n)),a*.34*uOn);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    }),
+  );
+  mesh.frustumCulled = false;
+  return { mesh, uOn };
+}
+
 /** Gölün üstünde sürüklenen sis yığınları */
 export function createMist(u: Shared, glow: THREE.Texture) {
   const group = new THREE.Group();
@@ -116,7 +224,7 @@ export function createMist(u: Shared, glow: THREE.Texture) {
         s.position.x = ((s.userData.x + t * s.userData.v + 160) % 320) - 160;
         const edge = 1 - Math.pow(Math.abs(s.position.x) / 160, 3);
         mats[i].color.copy(u.uFog.value).multiplyScalar(1.35);
-        mats[i].opacity = s.userData.o * edge;
+        mats[i].opacity = s.userData.o * edge * u.uHaze.value * u.uHaze.value;
       });
     },
   };

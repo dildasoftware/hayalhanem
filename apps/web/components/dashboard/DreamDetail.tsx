@@ -146,7 +146,7 @@ export default function DreamDetail({
             focus={id}
             poster={`/dunya/agac-${treeStage(done, fulfilled)}.webp`}
           />
-          <div className="pointer-events-none absolute inset-y-0 left-0 hidden w-[64%] bg-gradient-to-r from-gece/90 via-gece/70 to-transparent md:block" />
+          <div className="ortu pointer-events-none absolute inset-y-0 left-0 hidden w-[64%] bg-gradient-to-r from-gece/90 via-gece/70 to-transparent md:block" />
         </div>
         <div className="sayfa relative pb-14 pt-6 md:min-h-svh md:pt-28 md:[grid-area:1/1]">
           <Link href="/dashboard" className="bag text-xl">

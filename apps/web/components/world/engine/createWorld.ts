@@ -2,12 +2,14 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import type { Hour, Season } from '../../../lib/seasons';
-import { createAir, createMist } from './air';
+import { createAir, createBirds, createMist, createSmoke } from './air';
 import { createDock, createHouse, createMosque } from './house';
 import { createGarden, GARDEN_CENTER, type GardenTree } from './garden';
-import { createLand, heightAt, HOUSE_AT } from './land';
+import { GRADE } from './grade';
+import { createLand, createRocks, depthMap, heightAt, HOUSE_AT } from './land';
 import { LOOKS } from './looks';
 import {
   createFlowers,
@@ -197,11 +199,23 @@ export async function createWorld(
 
   const sky = createSky(u, moonMap, glow);
   const land = createLand(u, grassMap, small ? 0.6 : 1);
-  const water = createWater(u, waterMap, small ? 384 : 768);
+  const depth = depthMap();
+  const water = createWater(u, waterMap, depth, small ? 384 : 1024);
+  const rocks = createRocks(u, small ? 150 : 380);
   const { house, glassMat, lamps, wood } = createHouse(u);
   house.position.set(HOUSE_AT.x, 1.42, HOUSE_AT.z);
   house.rotation.y = -0.42;
-  const { dock, lamp, light: dockLight, boat } = createDock(u, wood, glow);
+  house.updateMatrixWorld();
+  const smoke = createSmoke(u, house.localToWorld(new THREE.Vector3(-2.5, 9.4, -1)));
+  const birds = createBirds(u, small ? 9 : 16);
+  const { mosque, light: mosqueLight } = createMosque(glow);
+  const {
+    dock,
+    lamp,
+    light: dockLight,
+    boat,
+    glow: lampGlow,
+  } = createDock(u, wood, glow);
   dock.position.set(5.4, 0, -12.2);
   dock.rotation.y = -0.3;
   const spruces = createTrees(
@@ -217,7 +231,9 @@ export async function createWorld(
   const air = createAir(u, small ? 500 : 1500);
   const mist = createMist(u, glow);
   scene.add(
-    createMosque(glow),
+    mosque,
+    rocks,
+    birds,
     sky.group,
     land,
     water,
@@ -227,7 +243,7 @@ export async function createWorld(
     garden.group,
     forest,
   );
-  scene.add(grass.mesh, flowers, air.group, mist.group);
+  scene.add(grass.mesh, flowers, air.group, mist.group, smoke.mesh);
 
   const key = new THREE.DirectionalLight(0xffffff, 1);
   key.castShadow = true;
@@ -286,6 +302,9 @@ export async function createWorld(
   const flyLight = new THREE.PointLight(0xffb45e, 0, 18, 1.8);
   scene.add(flyLight);
 
+  const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.34, 0.75, 0.92);
+  const grade = new ShaderPass(GRADE);
+
   // ─── Işık ve mevsim durumu ─
   const now = {
     look: { ...LOOKS[opts.hour] },
@@ -302,6 +321,7 @@ export async function createWorld(
       fog: l.fog.clone(),
       key: l.key.clone(),
       ambient: l.ambient.clone(),
+      grade: l.grade.clone(),
     };
   };
   now.look = clone(opts.hour);
@@ -309,7 +329,17 @@ export async function createWorld(
   const goal = { hour: opts.hour, season: opts.season, phase: opts.phase, speed: 1e6 };
 
   const COLORS = ['zenith', 'horizon', 'fog', 'key', 'ambient'] as const;
-  const NUMBERS = ['stars', 'lamp', 'glow', 'moon', 'cloud'] as const;
+  const NUMBERS = [
+    'stars',
+    'lamp',
+    'glow',
+    'moon',
+    'cloud',
+    'haze',
+    'puff',
+    'bloom',
+    'exposure',
+  ] as const;
   const HOUSE_SIDE = new THREE.Vector3(12, 0, -16);
   let shadowFrom = new THREE.Vector3();
 
@@ -318,6 +348,7 @@ export async function createWorld(
     const target = LOOKS[goal.hour];
     for (const c of COLORS) now.look[c].lerp(target[c], k);
     for (const n of NUMBERS) now.look[n] = lerp(now.look[n], target[n], k);
+    now.look.grade.lerp(target.grade, k);
     now.sun.lerp(target.sun ?? moonDir, k).normalize();
     SEASON_ON[goal.season].forEach((v, i) => (now.season[i] = lerp(now.season[i], v, k)));
     now.phase = lerp(now.phase, goal.phase, k);
@@ -338,6 +369,16 @@ export async function createWorld(
     u.uStars.value = l.stars;
     u.uGlow.value = l.glow;
     u.uCloud.value = l.cloud;
+    u.uHaze.value = l.haze;
+    u.uPuff.value = l.puff;
+    renderer.toneMappingExposure = l.exposure;
+    bloom.strength = l.bloom;
+    // Gündüz yalnızca gerçekten parlayan yerler ışır
+    bloom.threshold = lerp(1.7, 0.92, smooth(0, 0.35, l.stars + l.lamp * 0.5));
+    grade.uniforms.uGrade.value.copy(l.grade);
+    lampGlow(l.lamp);
+    mosqueLight(l.lamp);
+    birds.visible = l.stars < 0.42;
     u.uKeyDir.value.copy(now.sun);
     [u.uSnow.value, u.uSpring.value, air.own.uSummer.value, u.uAutumn.value] = now.season;
 
@@ -353,7 +394,15 @@ export async function createWorld(
     fill.intensity = lerp(0.85, 0.42, l.stars);
     hemi.color.copy(l.ambient);
     hemi.intensity = lerp(1.25, 0.62, l.stars);
-    glassMat.emissiveIntensity = 0.2 + l.lamp * 1.15;
+    // Gündüz cam gökyüzünü yansıtır, akşam içeriden ışır
+    glassMat.emissive.setRGB(
+      lerp(0.42, 1, l.lamp),
+      lerp(0.86, 1, l.lamp),
+      lerp(2.1, 1, l.lamp),
+    );
+    glassMat.emissiveIntensity = 0.3 + l.lamp * 1.06;
+    smoke.uOn.value = Math.max(now.season[0], l.lamp * 0.7);
+    smoke.mesh.visible = smoke.uOn.value > 0.02;
     if (shadowFrom.distanceToSquared(key.position) > 0.5) {
       shadowFrom.copy(key.position);
       renderer.shadowMap.needsUpdate = true;
@@ -456,11 +505,11 @@ export async function createWorld(
     samples: 4,
   });
   const composer = small ? null : new EffectComposer(renderer, target);
-  const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.34, 0.75, 0.92);
   if (composer) {
     composer.addPass(new RenderPass(scene, camera));
     composer.addPass(bloom);
     composer.addPass(new OutputPass());
+    composer.addPass(grade);
   }
   let ratio = Math.min(window.devicePixelRatio || 1, small ? 1.75 : 1.5);
   const resize = () => {
@@ -706,10 +755,21 @@ export async function createWorld(
           mat.dispose();
         }
       });
-      for (const t of [grassMap, waterMap, moonMap, needle, leaf, bark, atlas, glow])
+      for (const t of [
+        grassMap,
+        waterMap,
+        depth,
+        moonMap,
+        needle,
+        leaf,
+        bark,
+        atlas,
+        glow,
+      ])
         t.dispose();
       (water as unknown as { dispose(): void }).dispose();
       bloom.dispose();
+      grade.dispose();
       composer?.dispose();
       target.dispose();
       renderer.dispose();
