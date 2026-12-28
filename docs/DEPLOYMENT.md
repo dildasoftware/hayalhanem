@@ -25,12 +25,19 @@
 1. [supabase.com](https://supabase.com) → New Project
 2. Region: Frankfurt (eu-central-1) — Türkiye'ye en yakın
 3. Password belirle (güvenli)
-4. Proje URL ve Anon Key'i not al
+4. Settings → API Keys: Publishable key ve Secret key oluştur
+5. Kökteki `.env` dosyasına yaz (apps/web için ayrı dosya gerekmez):
+   - `NEXT_PUBLIC_SUPABASE_URL`: Project URL
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`: publishable key (`sb_publishable_...`)
+   - `SUPABASE_SERVICE_ROLE_KEY`: secret key (`sb_secret_...`)
+
+Yeni projelerde eski `anon` ve `service_role` anahtarları yoktur; değişken adları eski adlarıyla kaldı.
 
 ### Veritabanı Şeması
 1. SQL Editor'e git
 2. `packages/database/schema.sql` içeriğini çalıştır
 3. `packages/database/seed.sql` içeriğini çalıştır
+4. `npm run kontrol` ile kurulumu doğrula (anahtarları ekrana yazmaz)
 
 ### Auth Ayarları
 1. Authentication → Settings
@@ -84,7 +91,7 @@ tutucudur; gerçek bilgi toplanmalı. Akış sandbox'ta uçtan uca denenmeli. So
 ### Environment Variables (Vercel Dashboard)
 ```
 NEXT_PUBLIC_SUPABASE_URL=https://xxx.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGc...
+NEXT_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_...
 NEXT_PUBLIC_API_URL=https://api.yourdomain.com/api
 NEXT_PUBLIC_APP_URL=https://yourdomain.com
 NEXT_PUBLIC_CONTACT_EMAIL=iletisim@yourdomain.com
@@ -116,8 +123,8 @@ API_URL=https://api.yourdomain.com
 TRUST_PROXY=1
 PAYMENTS_ENABLED=false
 SUPABASE_URL=https://xxx.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGc...
-SUPABASE_SERVICE_ROLE_KEY=eyJhbGc...
+NEXT_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_...
+SUPABASE_SERVICE_ROLE_KEY=sb_secret_...
 RESEND_API_KEY=re_xxx
 RESEND_FROM_EMAIL=hayalhanem@yourdomain.com
 RESEND_FROM_NAME=HayalHanem

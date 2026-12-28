@@ -9,7 +9,7 @@ const USER = '11111111-1111-1111-1111-111111111111';
 const OTHER = '22222222-2222-2222-2222-222222222222';
 let db;
 
-/** Supabase'in varsayılan rollerini ve geniş tablo yetkilerini taklit eder. */
+/** Supabase'in rollerini taklit eder. Yeni projelerde olduğu gibi tablo yetkisi verilmez. */
 const SUPABASE_BOOTSTRAP = `
   CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;
   CREATE SCHEMA auth;
@@ -18,7 +18,6 @@ const SUPABASE_BOOTSTRAP = `
     $$ SELECT nullif(current_setting('test.uid', true), '')::uuid $$;
   CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$ SELECT '{}'::jsonb $$;
   GRANT USAGE ON SCHEMA auth, public TO anon, authenticated, service_role;
-  ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
   ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON FUNCTIONS TO anon, authenticated, service_role;
 `;
 
@@ -46,6 +45,20 @@ before(async () => {
 test('şema ve seed temiz veritabanına kurulur', async () => {
   const { rows } = await db.query('SELECT count(*)::int AS n FROM inspirations');
   assert.equal(rows[0].n, 105);
+});
+
+test('API bütün tablolara erişir, girişsiz ziyaretçi hiçbirine', async () => {
+  const { rows } = await db.query(`SELECT tablename AS t,
+      has_table_privilege('service_role', 'public.' || tablename, 'SELECT, INSERT') AND
+      has_table_privilege('service_role', 'public.' || tablename, 'UPDATE') AND
+      has_table_privilege('service_role', 'public.' || tablename, 'DELETE') AS api,
+      has_table_privilege('anon', 'public.' || tablename, 'SELECT') AS anon
+    FROM pg_tables WHERE schemaname = 'public'`);
+  assert.ok(rows.length >= 14);
+  assert.deepEqual(
+    rows.filter((r) => !r.api || r.anon),
+    [],
+  );
 });
 
 test('kaynağı doğrulanmamış söz kullanıcıya görünmez', async () => {
@@ -150,7 +163,7 @@ test('hane tabloları tarayıcıdan okunamaz; paylaşılan hayalin içeriği sı
     'household_letters',
     'letter_pages',
   ])
-    assert.equal((await as(USER, `SELECT * FROM ${table}`)).rows.length, 0, table);
+    await assert.rejects(as(USER, `SELECT * FROM ${table}`), /permission denied/, table);
   const { rows } = await as(OTHER, 'SELECT title FROM dreams');
   assert.deepEqual(rows, [{ title: 'Onun' }]);
   await assert.rejects(

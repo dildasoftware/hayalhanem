@@ -1,3 +1,16 @@
+const fs = require('fs');
+const path = require('path');
+const { parseEnv } = require('util');
+
+// Ayarlar tek yerde, kökteki .env dosyasında durur. Arayüze yalnızca tarayıcıya zaten
+// giden NEXT_PUBLIC_ değerleri alınır; gizli anahtarlar buraya hiç gelmez.
+const rootEnv = path.join(__dirname, '../../.env');
+if (parseEnv && fs.existsSync(rootEnv)) {
+  const values = parseEnv(fs.readFileSync(rootEnv, 'utf8'));
+  for (const [key, value] of Object.entries(values))
+    if (key.startsWith('NEXT_PUBLIC_')) process.env[key] ||= value;
+}
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,

@@ -23,6 +23,8 @@ function findEnvFile(startDir: string): string | undefined {
 }
 
 dotenv.config({ path: findEnvFile(__dirname) });
+// Adres bir kez yazılsın yeter
+process.env.SUPABASE_URL ||= process.env.NEXT_PUBLIC_SUPABASE_URL;
 
 /**
  * Başlangıçta tüm zorunlu ortam değişkenlerini doğrulayan Zod şeması.
@@ -63,8 +65,8 @@ const envSchema = z.object({
   /** Supabase service role key (tam DB erişimi) */
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(10),
 
-  /** Resend email API key */
-  RESEND_API_KEY: z.string().min(1),
+  /** Resend email API key. Yer tutucuyken e-posta gönderilmez, kayda yazılır. */
+  RESEND_API_KEY: z.string().min(1).default('placeholder'),
 
   /** Resend gönderici email */
   RESEND_FROM_EMAIL: z.string().email().default('hayalhanem@example.com'),
@@ -73,10 +75,10 @@ const envSchema = z.object({
   RESEND_FROM_NAME: z.string().default('HayalHanem'),
 
   /** Iyzico API key */
-  IYZICO_API_KEY: z.string().min(1),
+  IYZICO_API_KEY: z.string().min(1).default('placeholder'),
 
   /** Iyzico secret key */
-  IYZICO_SECRET_KEY: z.string().min(1),
+  IYZICO_SECRET_KEY: z.string().min(1).default('placeholder'),
 
   /** Iyzico base URL (sandbox veya production) */
   IYZICO_BASE_URL: z

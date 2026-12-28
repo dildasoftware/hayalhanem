@@ -771,16 +771,23 @@ CREATE UNIQUE INDEX idx_subscriptions_payment_token
 
 -- ============================================================================
 -- 9. TABLE PRIVILEGES
--- RLS yalnızca "hangi satır" sorusunu yanıtlar, "hangi sütun" sorusunu değil.
+-- Supabase yeni tablolara kendiliğinden yetki vermez (yeni projelerde Mayıs 2026'dan beri),
+-- eski projelerde ise herkese verir. İki durumda da aynı sonuç çıksın diye önce hepsi
+-- kapatılır, sonra yalnızca gereken açılır. Yeni tablo ekleyen buraya da eklemeli.
+--
 -- Tüm yazma işlemleri Express API (service_role) üzerinden geçer; plan limiti
--- ve ödeme kuralları orada uygulanır. Tarayıcıdaki anon anahtar ile doğrudan
--- yazma kapatılır (aksi hâlde kullanıcı kendi plan'ını 'oak' yapabilir).
+-- ve ödeme kuralları orada uygulanır. Tarayıcıdaki anahtar doğrudan yazamaz
+-- (aksi hâlde kullanıcı kendi plan'ını 'oak' yapabilir).
 -- ============================================================================
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO service_role;
+
+-- Okuma: hangi satırları göreceğini RLS politikaları belirler. Hane tabloları yok,
+-- onları yalnızca API okur.
+GRANT SELECT
   ON users, dreams, reminders, inspirations, subscriptions, daily_inspirations,
-     intentions, journal_entries, dream_steps, households, household_members, amens,
-     household_letters, letter_pages
-  FROM anon, authenticated;
+     intentions, journal_entries, dream_steps
+  TO authenticated;
 
 -- Kullanıcı yalnızca zararsız profil alanlarını doğrudan güncelleyebilir
 GRANT UPDATE (name, avatar_url, timezone) ON users TO authenticated;
