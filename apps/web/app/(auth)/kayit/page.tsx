@@ -17,17 +17,18 @@ export default function RegisterPage({
     <div className="">
       <div className="mb-8">
         <h1 className="text-baslik text-murekkep mb-2">Aramıza katıl</h1>
-        <p className="text-murekkep/80">İlk hayalini gökyüzüne bırak.</p>
+        <p className="text-murekkep/80">
+          {searchParams.devam === '/mektup'
+            ? 'Mektubun bu cihazda duruyor. Hesabını açınca mühürleyeceksin.'
+            : 'İlk hayalini gökyüzüne bırak.'}
+        </p>
       </div>
 
       <RegisterForm />
 
       <div className="mt-6 text-xl">
         Zaten hesabın var mı?{' '}
-        <Link
-          href={withNext('/giris', searchParams.devam)}
-          className="bag"
-        >
+        <Link href={withNext('/giris', searchParams.devam)} className="bag">
           Giriş yap
         </Link>
       </div>

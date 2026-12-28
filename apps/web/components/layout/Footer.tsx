@@ -6,6 +6,7 @@ const GROUPS = [
     title: 'Hayalhane',
     links: [
       { href: '/hayal-yaz', label: 'Hayal yaz' },
+      { href: '/mektup', label: 'Sevdiğine mektup' },
       { href: '/ilham', label: 'İlham' },
       { href: '/abonelik', label: 'Planlar' },
       { href: '/nasil-calisir', label: 'Nasıl çalışır?' },

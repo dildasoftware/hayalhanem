@@ -28,6 +28,7 @@ import intentionRoutes from './routes/intentions';
 import journalRoutes from './routes/journal';
 import householdRoutes from './routes/household';
 import ramadanRoutes from './routes/ramadan';
+import giftRoutes from './routes/gifts';
 import cronRoutes from './routes/cron';
 
 // ─── Express Uygulaması ───────────────────────────────────────────────────────
@@ -108,6 +109,7 @@ app.use('/api/intentions', intentionRoutes);
 app.use('/api/journal', journalRoutes);
 app.use('/api/household', householdRoutes);
 app.use('/api/ramadan', ramadanRoutes);
+app.use('/api/gifts', giftRoutes);
 app.use('/api/cron', cronRoutes);
 
 // ─── 404 Catch-All ───────────────────────────────────────────────────────────

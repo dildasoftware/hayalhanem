@@ -24,6 +24,13 @@ export default function FaqPage() {
         Yalnızca tamamladığın adımlarla. Bir hayale en fazla 12 adım ekleyebilirsin.
         İbadetlerin, niyetlerin ve günlüğün puana çevrilmez.
       </p>
+      <h2>Sevdiğim mektubumu nasıl okuyacak?</h2>
+      <p>
+        Mektubu mühürleyince sana bir bağlantı veririz, onu sen gönderirsin. Zarfı hemen
+        görür, mektup seçtiğin gün açılır. Hesap açması gerekmez. Bağlantıyı alan herkes
+        okuyabileceği için yalnızca ona gönder. Fikrini değiştirirsen{' '}
+        <Link href="/mektup">mektubu geri alabilirsin</Link>, bağlantı artık açılmaz.
+      </p>
       <h2>Haneden ayrılırsam ne olur?</h2>
       <p>
         Paylaştığın hayaller yeniden yalnızca senin olur. Ortak mektuplara yazdığın
@@ -41,8 +48,9 @@ export default function FaqPage() {
       </p>
       <h2>Hesabımı silersem ne olur?</h2>
       <p>
-        Profilin, hayallerin, adımların, niyetlerin ve günlüğün kalıcı olarak silinir.
-        Silmeden önce <Link href="/ayarlar">verilerini indirebilirsin</Link>.
+        Profilin, hayallerin, adımların, niyetlerin, günlüğün ve sevdiklerine yazdığın
+        mektuplar kalıcı olarak silinir; gönderdiğin bağlantılar da açılmaz. Silmeden önce{' '}
+        <Link href="/ayarlar">verilerini indirebilirsin</Link>.
       </p>
     </InfoPage>
   );

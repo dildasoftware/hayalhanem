@@ -7,9 +7,9 @@ const STEPS = [
     text: 'Gelecekteki sana mektup yaz, mühürle. Zamanı gelince sana döner, bahçende de bir ağacı büyür.',
   },
   {
-    href: '/gunluk',
-    title: 'Küçük bir niyet ekle',
-    text: 'Her gün, her cuma ya da kandillerde hatırlamak istediğin bir şey. Altına bir cümle yazman yeter.',
+    href: '/mektup',
+    title: 'Sevdiğine mektup gönder',
+    text: 'Yaz, mühürle, bağlantısını yolla. Seçtiğin gün hesap açmadan okusun.',
   },
   {
     href: '/hane',

@@ -9,6 +9,7 @@ export default function Envelope({
   sealed,
   locked = false,
   note,
+  onOpen,
   children,
 }: {
   sealed: boolean;
@@ -16,6 +17,7 @@ export default function Envelope({
   locked?: boolean;
   /** Zarfın altındaki açıklama */
   note: ReactNode;
+  onOpen?: () => void;
   children?: ReactNode;
 }) {
   const reduced = useReducedMotion();
@@ -25,6 +27,7 @@ export default function Envelope({
 
   const breakSeal = () => {
     setStage('breaking');
+    onOpen?.();
     setTimeout(() => setStage('open'), reduced ? 0 : 1300);
   };
 

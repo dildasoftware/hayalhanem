@@ -12,7 +12,7 @@ import { env } from '../config/env';
 import { pickDailyInspiration } from '../services/cron/inspirationCron';
 import { processIntentions } from '../services/cron/intentionCron';
 import { processLanternReminders } from '../services/cron/lanternCron';
-import { processLetters, processRamadanLetters } from '../services/cron/letterCron';
+import { processAllLetters } from '../services/cron/letterCron';
 import { processReminders } from '../services/cron/reminderCron';
 import {
   expireSubscriptions,
@@ -24,10 +24,7 @@ const JOBS: Record<string, () => Promise<void>> = {
   ilham: pickDailyInspiration,
   niyet: () => processIntentions(),
   hayal: processReminders,
-  mektup: async () => {
-    await processLetters();
-    await processRamadanLetters();
-  },
+  mektup: processAllLetters,
   plan: async () => {
     await expireSubscriptions();
     await processRenewalReminders();

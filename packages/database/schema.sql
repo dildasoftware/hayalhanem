@@ -355,6 +355,24 @@ CREATE TABLE ramadan_letters (
 );
 
 COMMENT ON TABLE ramadan_letters IS 'A letter to oneself, sealed until the morning of Eid';
+
+-- ---------------------------------------------------------------------------
+-- 3.12 gift_letters — bağlantıyla gönderilen, günü gelince hesapsız açılan mektup
+-- ---------------------------------------------------------------------------
+CREATE TABLE gift_letters (
+  id          uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id     uuid        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  code        text        NOT NULL UNIQUE,
+  to_name     text        NOT NULL,
+  from_name   text        NOT NULL,
+  content     text        NOT NULL,
+  opens_on    date        NOT NULL,
+  opened_at   timestamptz,
+  notified_at timestamptz,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+
+COMMENT ON TABLE gift_letters IS 'A sealed letter to someone without an account, shared by secret link';
 COMMENT ON TABLE households IS 'A family or friend group sharing a garden';
 COMMENT ON TABLE amens IS 'One amen per person per shared dream';
 COMMENT ON TABLE household_letters IS 'Letters written together, sealed for everyone until opens_on';
@@ -402,6 +420,8 @@ CREATE INDEX idx_letters_household           ON household_letters (household_id)
 CREATE INDEX idx_letters_due                 ON household_letters (opens_on) WHERE notified_at IS NULL;
 CREATE INDEX idx_letter_pages_user           ON letter_pages (user_id);
 CREATE INDEX idx_ramadan_letters_due         ON ramadan_letters (opens_on) WHERE notified_at IS NULL;
+CREATE INDEX idx_gift_letters_user           ON gift_letters (user_id, created_at DESC);
+CREATE INDEX idx_gift_letters_due            ON gift_letters (opens_on) WHERE notified_at IS NULL;
 
 -- daily_inspirations
 CREATE INDEX idx_daily_inspirations_date           ON daily_inspirations (date DESC);
@@ -614,6 +634,7 @@ ALTER TABLE amens              ENABLE ROW LEVEL SECURITY;
 ALTER TABLE household_letters  ENABLE ROW LEVEL SECURITY;
 ALTER TABLE letter_pages       ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ramadan_letters    ENABLE ROW LEVEL SECURITY;
+ALTER TABLE gift_letters       ENABLE ROW LEVEL SECURITY;
 
 -- ---------------------------------------------------------------------------
 -- 6.1 users policies
@@ -806,7 +827,7 @@ REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO service_role;
 
 -- Okuma: hangi satırları göreceğini RLS politikaları belirler. Hane tabloları yok; onları ve
--- günü gelmemiş mektubu saklayan ramadan_letters tablosunu yalnızca API okur.
+-- günü gelmemiş mektupları saklayan ramadan_letters ile gift_letters'ı yalnızca API okur.
 GRANT SELECT
   ON users, dreams, reminders, inspirations, subscriptions, daily_inspirations,
      intentions, journal_entries, dream_steps

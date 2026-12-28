@@ -9,8 +9,16 @@ import Logo from './Logo';
 import MobileNav from './MobileNav';
 
 /** Üstü koyu olan sayfalar */
-const NIGHT_PAGES = ['/', '/dashboard', '/hayal-yaz', '/ilham', '/hane', '/ramazan'];
-const NIGHT_PREFIXES = ['/hayal/', '/hane/', '/davet/'];
+const NIGHT_PAGES = [
+  '/',
+  '/dashboard',
+  '/hayal-yaz',
+  '/mektup',
+  '/ilham',
+  '/hane',
+  '/ramazan',
+];
+const NIGHT_PREFIXES = ['/hayal/', '/hane/', '/davet/', '/m/'];
 
 export default function Header() {
   const pathname = usePathname() ?? '';

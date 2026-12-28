@@ -59,3 +59,4 @@ export * from './journal';
 export * from './growth';
 export * from './household';
 export * from './ramadan';
+export * from './gift';

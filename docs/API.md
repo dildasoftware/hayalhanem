@@ -308,3 +308,14 @@ Hepsi giriş ister. Hangi Ramazan olduğuna sunucu, Diyanet listesine bakarak ka
 ## Hesap bağlantıları
 
 `POST /api/auth/link` `{ "email", "purpose": "confirm" | "reset", "next"? }`: doğrulama ya da şifre yenileme maili gönderir. Hesap olsa da olmasa da aynı yanıtı verir, aynı adrese dakikada en fazla bir mail gider. `POST /api/auth/register` yanıtındaki `needsConfirmation` doğrulama beklenip beklenmediğini söyler.
+
+## Sevdiğine mühürlü mektup
+
+| Uç | Açıklama |
+|---|---|
+| `GET /api/gifts` | Yazdığı mektuplar, `opened_at` ile |
+| `POST /api/gifts` | `{ to_name, from_name, content, opens_on }`. Bugün ile 10 yıl sonrası arası |
+| `DELETE /api/gifts/:id` | Geri alır, bağlantı artık açılmaz |
+| `GET /api/gifts/open/:code` | Girişsiz. Zarf; `content` günü gelene kadar `null` |
+| `POST /api/gifts/open/:code` | Girişsiz. Mühür kırıldı; yalnızca ilkinde gönderene mail gider |
+| `GET /api/gifts/open/:code/takvim.ics` | Girişsiz. Açılış gününü takvime ekler |

@@ -31,10 +31,7 @@ export default function LoginPage({
 
       <div className="mt-6 text-xl">
         Hesabın yok mu?{' '}
-        <Link
-          href={withNext('/kayit', searchParams.devam)}
-          className="bag"
-        >
+        <Link href={withNext('/kayit', searchParams.devam)} className="bag">
           Hemen kayıt ol
         </Link>
       </div>

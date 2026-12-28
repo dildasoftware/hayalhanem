@@ -9,6 +9,8 @@ import {
   isIntentionDue,
   MAX_STEPS,
   type Dream,
+  type GiftLetter,
+  type GiftView,
   type DreamStep,
   type Intention,
   type JournalEntry,
@@ -29,6 +31,7 @@ interface DemoDb {
   journal: JournalEntry[];
   household: DemoHousehold | null;
   ramadanLetter: DemoRamadanLetter | null;
+  gifts: GiftLetter[];
 }
 
 const KEY = 'hayalhanem-demo-v1';
@@ -85,6 +88,7 @@ function emptyDb(): DemoDb {
     journal: [],
     household: null,
     ramadanLetter: null,
+    gifts: [],
   };
 }
 
@@ -177,6 +181,20 @@ export async function demoApi(
         },
       ),
     );
+  }
+  if (resource === 'gifts' && id === 'open') {
+    const gift = db.gifts.find((g) => g.code === action);
+    if (!gift) throw new DemoError('Bu mektup bulunamadı. Gönderen geri almış olabilir.');
+    const open = gift.opens_on <= today;
+    if (options.method === 'POST' && open) gift.opened_at ??= now;
+    return ok({
+      to_name: gift.to_name,
+      from_name: gift.from_name,
+      opens_on: gift.opens_on,
+      content: open ? gift.content : null,
+      // Denerken alıcının gördüğü sayfa görünsün
+      is_mine: false,
+    } satisfies GiftView);
   }
   if (resource === 'ramadan') {
     return ok(
@@ -329,6 +347,24 @@ export async function demoApi(
     case 'DELETE dreams':
       find(db.dreams, id, 'Hayal').status = 'abandoned';
       db.reminders = db.reminders.filter((r) => r.dream_id !== id || r.sent_at);
+      return ok();
+
+    case 'GET gifts':
+      return ok(db.gifts);
+    case 'POST gifts': {
+      const gift: GiftLetter = {
+        ...body,
+        id: uid(),
+        code: uid(),
+        opened_at: null,
+        created_at: now,
+      };
+      db.gifts.unshift(gift);
+      return ok(gift);
+    }
+    case 'DELETE gifts':
+      find(db.gifts, id, 'Mektup');
+      db.gifts = db.gifts.filter((g) => g.id !== id);
       return ok();
 
     case 'GET intentions':

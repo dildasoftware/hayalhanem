@@ -44,7 +44,9 @@ export type TemplateName =
   | 'mail_ramadan'
   | 'mail_lantern'
   | 'mail_confirm'
-  | 'mail_reset';
+  | 'mail_reset'
+  | 'mail_gift_due'
+  | 'mail_gift_opened';
 
 const url = (pathname: string): string => new URL(pathname, env.APP_URL).toString();
 
@@ -303,6 +305,49 @@ export async function sendRamadanLetterEmail(
     bookUrl: url('/ramazan'),
   });
   await deliver(user.email, 'Bayram mektubun açıldı 🌙', html, idempotencyKey);
+}
+
+/** Sevdiğine yazdığı mektubun günü geldi; alıcının adresi bizde yok, haberi gönderen verir. */
+export async function sendGiftDueEmail(
+  user: EmailUser,
+  letter: { toName: string; code: string },
+  idempotencyKey: string,
+): Promise<void> {
+  const link = url(`/m/${letter.code}`);
+  const text = `Sana yazdığım mektup bugün açılıyor: ${link}`;
+  const html = renderTemplate('mail_gift_due', {
+    name: user.name,
+    email: user.email,
+    toName: letter.toName,
+    letterUrl: link,
+    shareUrl: `https://wa.me/?text=${encodeURIComponent(text)}`,
+  });
+  await deliver(
+    user.email,
+    `“${letter.toName}” için yazdığın mektup bugün açılıyor`,
+    html,
+    idempotencyKey,
+  );
+}
+
+/** Alıcı mührü kırdı. */
+export async function sendGiftOpenedEmail(
+  user: EmailUser,
+  toName: string,
+  idempotencyKey: string,
+): Promise<void> {
+  const html = renderTemplate('mail_gift_opened', {
+    name: user.name,
+    email: user.email,
+    toName,
+    lettersUrl: url('/mektup'),
+  });
+  await deliver(
+    user.email,
+    `“${toName}” için yazdığın mektup açıldı 💌`,
+    html,
+    idempotencyKey,
+  );
 }
 
 /** Haftalık Cuma özeti (cron'u henüz yok). */

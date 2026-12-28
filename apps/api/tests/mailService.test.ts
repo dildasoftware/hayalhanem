@@ -69,3 +69,13 @@ test('hesap ve akşam mailleri: bağlantı tam adres, kod # sonrasında', async 
   );
   expect(send.mock.calls[2][0].subject).toBe('3. akşam: Soru?');
 });
+
+test('sevdiğine mektup: hitap konuda, WhatsApp bağlantısı mektuba gider', async () => {
+  await mail.sendGiftDueEmail(user, { toName: 'Canım <annem>', code: 'abc' }, 'k');
+  await mail.sendGiftOpenedEmail(user, 'Canım annem', 'k');
+  const [due, opened] = send.mock.calls.map(([payload]) => payload);
+  expect(due.html).toContain('Canım &lt;annem&gt;');
+  expect(due.html).toContain(encodeURIComponent('http://localhost:3000/m/abc'));
+  expect(due.html + opened.html).not.toMatch(/\{\{/);
+  expect(opened.subject).toBe('“Canım annem” için yazdığın mektup açıldı 💌');
+});

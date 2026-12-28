@@ -3,6 +3,7 @@ import { siteUrl } from '../lib/siteUrl';
 
 const PAGES = [
   '',
+  '/mektup',
   '/nasil-calisir',
   '/ilham',
   '/abonelik',

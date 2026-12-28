@@ -1,7 +1,7 @@
 /**
  * @module services/cron/letterCron
- * Açılış günü gelen ortak mektupları hane halkına, bayram mektuplarını sahibine haber
- * verir. Her gün 09:00 İstanbul.
+ * Açılış günü gelen ortak mektupları hane halkına, bayram mektuplarını sahibine,
+ * sevdiğine yazılanları gönderenine haber verir. Her gün 09:00 İstanbul.
  *
  * Mektubun açılması bu işe bağlı değildir; tarih gelince API sayfaları kendiliğinden açar.
  */
@@ -12,7 +12,11 @@ import { supabaseAdmin } from '../../middleware/auth';
 import { calendarDate } from '../../utils/date';
 import { fetchAll } from '../../utils/http';
 import { logger } from '../../utils/logger';
-import { sendLetterOpenedEmail, sendRamadanLetterEmail } from '../mail/mailService';
+import {
+  sendGiftDueEmail,
+  sendLetterOpenedEmail,
+  sendRamadanLetterEmail,
+} from '../mail/mailService';
 
 let task: ScheduledTask | null = null;
 
@@ -117,13 +121,59 @@ export async function processRamadanLetters(): Promise<void> {
   }
 }
 
-async function processAll(): Promise<void> {
+interface DueGift {
+  id: string;
+  code: string;
+  to_name: string;
+  opened_at: string | null;
+  users: { email: string; name: string; email_reminders: boolean };
+}
+
+/** Sevdiğine yazılan mektupların günü geldiğini gönderene bildirir. */
+export async function processGiftLetters(): Promise<void> {
+  try {
+    const letters = await fetchAll<DueGift>((from, to) =>
+      supabaseAdmin
+        .from('gift_letters')
+        .select('id, code, to_name, opened_at, users(email, name, email_reminders)')
+        .lte('opens_on', calendarDate(env.CRON_TIMEZONE))
+        .is('notified_at', null)
+        .order('id')
+        .range(from, to)
+        .returns<DueGift[]>(),
+    );
+    for (const letter of letters) {
+      try {
+        if (letter.users.email_reminders && !letter.opened_at)
+          await sendGiftDueEmail(
+            letter.users,
+            { toName: letter.to_name, code: letter.code },
+            `gift-due-${letter.id}`,
+          );
+        const { error } = await supabaseAdmin
+          .from('gift_letters')
+          .update({ notified_at: new Date().toISOString() })
+          .eq('id', letter.id);
+        if (error) throw error;
+      } catch (err) {
+        logger.error('Failed to send gift letter email', err);
+      }
+    }
+    logger.info(`Gift letters completed: ${letters.length}`);
+  } catch (err) {
+    logger.error('Gift letters fatal error', err);
+  }
+}
+
+/** Günü gelen bütün mektuplar */
+export async function processAllLetters(): Promise<void> {
   await processLetters();
   await processRamadanLetters();
+  await processGiftLetters();
 }
 
 export function initLetterCron(): ScheduledTask {
-  task = cron.schedule('0 9 * * *', processAll, {
+  task = cron.schedule('0 9 * * *', processAllLetters, {
     scheduled: true,
     timezone: env.CRON_TIMEZONE,
   });

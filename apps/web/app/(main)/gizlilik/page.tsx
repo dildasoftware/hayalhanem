@@ -42,8 +42,11 @@ export default function PrivacyPage() {
       <p>
         Diğer kullanıcılar yazdıklarını göremez. Bir haneye katılırsan oradakiler adını,
         paylaşmayı seçtiğin hayallerin adını ve ağacını, âminlerini ve ortak mektuplara
-        yazdığın sayfaları (açılış gününden sonra) görür. Veriler uçtan uca şifreli
-        değildir; sistemi işleten kişinin teknik erişimi vardır.
+        yazdığın sayfaları (açılış gününden sonra) görür. Sevdiğine yazdığın mektubu,
+        gönderdiğin bağlantıyı alan herkes açılış gününden sonra okuyabilir; hitabı,
+        imzanı ve açılış gününü ise hemen görür. Mektubu ilk açtığı zamanı saklar ve sana
+        bildiririz. Veriler uçtan uca şifreli değildir; sistemi işleten kişinin teknik
+        erişimi vardır.
       </p>
       <h2>Hakların</h2>
       <p>

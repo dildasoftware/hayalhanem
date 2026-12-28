@@ -133,7 +133,12 @@ export const RegisterSchema = z.object({
 
 /** Doğrulama ya da şifre yenileme bağlantısı isteği */
 export const AccountLinkSchema = z.object({
-  email: z.string().trim().toLowerCase().email('Geçerli bir e-posta adresi giriniz').max(255),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .email('Geçerli bir e-posta adresi giriniz')
+    .max(255),
   purpose: z.enum(['confirm', 'reset']),
   next: nextPathSchema,
 });
@@ -311,6 +316,31 @@ export const RamadanLetterSchema = z.object({
     .trim()
     .min(1, 'Mektubun boş olamaz')
     .max(10000, 'Mektubun en fazla 10.000 karakter olabilir'),
+});
+
+// ─── Sevdiğine mektup ─────────────────────────────────────────────
+
+/** Zarfta tek satır durur; satır sonları boşluğa döner */
+const envelopeName = (label: string) =>
+  z
+    .string()
+    .transform((s) => s.replace(/\s+/g, ' ').trim())
+    .pipe(
+      z
+        .string()
+        .min(1, `${label} boş olamaz`)
+        .max(60, `${label} en fazla 60 karakter olabilir`),
+    );
+
+export const CreateGiftSchema = z.object({
+  to_name: envelopeName('Hitap'),
+  from_name: envelopeName('İmza'),
+  content: z
+    .string()
+    .trim()
+    .min(1, 'Mektubun boş olamaz')
+    .max(10000, 'Mektubun en fazla 10.000 karakter olabilir'),
+  opens_on: z.string().date('Geçerli bir tarih seç'),
 });
 
 // ─── Hane halkı ───────────────────────────────────────────────────

@@ -27,6 +27,9 @@ import type {
   UpdateIntentionInput,
   JournalEntry,
   RamadanBook,
+  CreateGiftInput,
+  GiftLetter,
+  GiftView,
   CreateJournalEntryInput,
   Household,
   HouseholdLetterDetail,
@@ -270,6 +273,35 @@ export async function saveRamadanLetter(content: string): Promise<ApiResponse> {
 export async function deleteRamadanLetter(): Promise<ApiResponse> {
   return fetchApi('/ramadan/letter', { method: 'DELETE' });
 }
+
+// ─── Sevdiğine mektup ─────────────────────────────────────────────────────────
+
+export async function getGifts(): Promise<ApiResponse<GiftLetter[]>> {
+  return fetchApi('/gifts');
+}
+
+export async function createGift(
+  input: CreateGiftInput,
+): Promise<ApiResponse<GiftLetter>> {
+  return fetchApi('/gifts', { method: 'POST', body: JSON.stringify(input) });
+}
+
+/** Mektubu geri alır; bağlantı artık açılmaz */
+export async function deleteGift(id: string): Promise<ApiResponse> {
+  return fetchApi(`/gifts/${id}`, { method: 'DELETE' });
+}
+
+/** Bağlantıyla gelen zarf; giriş istemez */
+export async function getGiftByCode(code: string): Promise<ApiResponse<GiftView>> {
+  return fetchApi(`/gifts/open/${encodeURIComponent(code)}`);
+}
+
+export async function markGiftOpened(code: string): Promise<ApiResponse> {
+  return fetchApi(`/gifts/open/${encodeURIComponent(code)}`, { method: 'POST' });
+}
+
+export const giftCalendarUrl = (code: string): string =>
+  `${API_BASE}/gifts/open/${encodeURIComponent(code)}/takvim.ics`;
 
 // ─── Hane halkı ───────────────────────────────────────────────────────────────
 
