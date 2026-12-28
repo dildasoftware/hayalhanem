@@ -112,6 +112,9 @@ export default function Journal() {
                       <p className="text-murekkep/80">
                         {formatDate(entry.entry_date)}, {toHijri(entry.entry_date).label}
                       </p>
+                      {entry.lantern && (
+                        <p className="text-xl font-bold">Ramazan kandili</p>
+                      )}
                       {entry.intention && (
                         <p className="break-words text-xl font-bold">
                           {entry.intention.title}

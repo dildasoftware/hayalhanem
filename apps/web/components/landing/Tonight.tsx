@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { animate, useReducedMotion } from 'framer-motion';
 import {
   addDays,
@@ -9,6 +10,7 @@ import {
   nextHolyDay,
   toHijri,
 } from '@hayalhanem/shared';
+import { useRamadanSeason } from '../../hooks/useRamadan';
 import { formatDate, todayIstanbul } from '../../lib/date';
 import { phaseName, phaseOf } from '../../lib/moon';
 import Moon from '../scene/Moon';
@@ -20,6 +22,7 @@ export default function Tonight() {
   const [phase, setPhase] = useState(0);
   const shown = useRef(0);
   const reduced = useReducedMotion();
+  const season = useRamadanSeason();
   useEffect(() => {
     const t = todayIstanbul();
     setToday(t);
@@ -70,6 +73,16 @@ export default function Tonight() {
                 ? `Bugün ${next.name}.`
                 : `${next.name} ${daysBetween(today, next.date)} gün sonra, ${formatDate(next.date)}.`}{' '}
               O güne özel bir niyet ekleyebilirsin.
+            </p>
+          )}
+          {season && season.ramadan.stage !== 'after' && (
+            <p className="mt-4 max-w-lg text-xl">
+              {season.ramadan.stage === 'before'
+                ? `Ramazan’a ${daysBetween(today, season.ramadan.start)} gün var.`
+                : `Ramazan’ın ${season.ramadan.day}. günü.`}{' '}
+              <Link href="/ramazan" className="bag">
+                Bayram sabahındaki sana bir mektup bırak
+              </Link>
             </p>
           )}
         </div>

@@ -14,6 +14,7 @@ import { useLoad } from '../../hooks/useLoad';
 import { getDreams } from '../../lib/api';
 import { todayIstanbul } from '../../lib/date';
 import TodayIntentions from '../journal/TodayIntentions';
+import RamadanInvite from '../ramadan/RamadanInvite';
 import Button from '../ui/Button';
 import Notice from '../ui/Notice';
 import DreamRow from './DreamRow';
@@ -115,6 +116,7 @@ export default function Dashboard() {
           </Notice>
         )}
 
+        <RamadanInvite />
         <TodayIntentions />
 
         <section aria-labelledby="dreams-heading">

@@ -26,6 +26,7 @@ import type {
   CreateIntentionInput,
   UpdateIntentionInput,
   JournalEntry,
+  RamadanBook,
   CreateJournalEntryInput,
   Household,
   HouseholdLetterDetail,
@@ -233,6 +234,31 @@ export async function updateJournalEntry(
 
 export async function deleteJournalEntry(id: string): Promise<ApiResponse> {
   return fetchApi(`/journal/${id}`, { method: 'DELETE' });
+}
+
+// ─── Ramazan defteri ──────────────────────────────────────────────────────────
+
+export async function getRamadanBook(): Promise<ApiResponse<RamadanBook>> {
+  return fetchApi('/ramadan');
+}
+
+/** O akşamın cümlesi; yazılmışsa değiştirir */
+export async function saveLantern(date: string, content: string): Promise<ApiResponse> {
+  return fetchApi(`/ramadan/lantern/${date}`, {
+    method: 'PUT',
+    body: JSON.stringify({ content }),
+  });
+}
+
+export async function saveRamadanLetter(content: string): Promise<ApiResponse> {
+  return fetchApi('/ramadan/letter', {
+    method: 'PUT',
+    body: JSON.stringify({ content }),
+  });
+}
+
+export async function deleteRamadanLetter(): Promise<ApiResponse> {
+  return fetchApi('/ramadan/letter', { method: 'DELETE' });
 }
 
 // ─── Hane halkı ───────────────────────────────────────────────────────────────

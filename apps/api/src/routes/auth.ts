@@ -367,6 +367,7 @@ router.get(
       membership,
       pages,
       amens,
+      ramadanLetters,
     ] = await Promise.all([
       fetchAll((from, to) =>
         supabaseAdmin.from('users').select('*').eq('id', userId).range(from, to),
@@ -386,6 +387,7 @@ router.get(
       ),
       owned('letter_pages'),
       owned('amens'),
+      owned('ramadan_letters'),
     ]);
 
     res.json({
@@ -402,6 +404,7 @@ router.get(
         household: membership[0] ?? null,
         letter_pages: pages,
         amens,
+        ramadan_letters: ramadanLetters,
       },
     } satisfies ApiResponse);
   }),

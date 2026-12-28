@@ -113,7 +113,7 @@ if (missing.length === tables.length)
 else if (missing.length)
   bad(
     `Eksik tablolar: ${missing.join(', ')}`,
-    'schema.sql yarım kalmış ya da eski sürüm.',
+    'Yalnızca ramadan_letters eksikse packages/database/migrations/001-ramazan.sql dosyasını çalıştır; başka eksik varsa schema.sql yarım kalmış.',
   );
 if (closed.length)
   bad(

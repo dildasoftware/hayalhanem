@@ -1,0 +1,12 @@
+import type { Metadata } from 'next';
+import RamadanPage from '../../../components/ramadan/RamadanPage';
+
+export const metadata: Metadata = {
+  title: 'Ramazan defteri',
+  description:
+    'Ramazan’ın her akşamı bir cümle yaz, göle bir kandil bırak. Bayram sabahı mektubun açılsın.',
+};
+
+export default function Page() {
+  return <RamadanPage />;
+}

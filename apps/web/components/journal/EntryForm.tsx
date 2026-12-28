@@ -11,12 +11,16 @@ export default function EntryForm({
   label,
   initial = '',
   submitLabel = 'Günlüğe ekle',
+  maxLength = 10000,
+  rows,
   onSave,
   onCancel,
 }: {
   label: string;
   initial?: string;
   submitLabel?: string;
+  maxLength?: number;
+  rows?: number;
   onSave: (content: string) => Promise<void>;
   onCancel?: () => void;
 }) {
@@ -44,7 +48,8 @@ export default function EntryForm({
       <Textarea
         label={label}
         value={content}
-        maxLength={10000}
+        maxLength={maxLength}
+        rows={rows}
         onChange={(e) => setContent(e.target.value)}
       />
       <div className="flex gap-3">

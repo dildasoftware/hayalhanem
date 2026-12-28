@@ -36,7 +36,8 @@ npm run test         # API (Jest) + veritabanı şeması (node:test, PGlite)
   - `apps/api/src/config/env.ts` Zod ile tüm env değişkenlerini başlangıçta doğrular; kök `.env` dosyasını okur.
   - Demo modu (`apps/web/lib/supabase.ts`): `NEXT_PUBLIC_SUPABASE_URL` veya `NEXT_PUBLIC_SUPABASE_ANON_KEY` eksik ya da `placeholder` içeriyorsa mock istemciye düşer.
 - **Veritabanı (`packages/database/schema.sql`):**
-  - Tablolar: `users`, `dreams`, `reminders`, `intentions`, `journal_entries`, `inspirations`, `subscriptions`, `daily_inspirations`, `dream_steps`, `households`, `household_members`, `amens`, `household_letters`, `letter_pages`
+  - Tablolar: `users`, `dreams`, `reminders`, `intentions`, `journal_entries`, `inspirations`, `subscriptions`, `daily_inspirations`, `dream_steps`, `households`, `household_members`, `amens`, `household_letters`, `letter_pages`, `ramadan_letters`
+  - `migrations/`: yalnızca daha önce kurulmuş projeye uygulanır; `schema.sql` hep güncel hâlidir. Şemayı değiştiren ikisini birlikte yazar.
   - Tarayıcıdan doğrudan yazma kapalı (yalnızca `users.name/avatar_url/timezone`); tüm yazmalar API'den geçer
   - Trigger'lar: `trg_users_updated_at`, `trg_dreams_count` (`dream_count` sadece DB trigger ile güncellenir — API'de manuel artırma/azaltma yapma!), `trg_dreams_set_reminders`
   - Fonksiyonlar: `fn_calculate_remind_at`, `increment_inspiration_used_count`, `create_household`, `join_household`
@@ -52,8 +53,13 @@ npm run test         # API (Jest) + veritabanı şeması (node:test, PGlite)
   - Hane tablolarında RLS politikası bilerek yok: tarayıcı doğrudan okuyamaz.
   - Ayrılma, çıkarılma ve hesap silme `trg_household_member_left` ile toparlanır.
   - `amens` tablosunun birincil anahtarı `id` kalmalı; bileşik anahtar PostgREST'te `dreams → users` ilişkisini belirsizleştirir.
+- **Ramazan defteri** (`routes/ramadan.ts`, `components/ramadan/`, `/ramazan`):
+  - Kural tek yerde: `packages/shared/types/ramadan.ts`. Tarihler Diyanet listesinden gelir; menüde Ramazan'dan 60 gün önce görünür, bayramdan 14 gün sonra kalkar.
+  - Kandil bir günlük yazısıdır (`journal_entries.lantern`), akşam başına tektir. İbadeti saymaz; yazılmayan akşam eksik diye gösterilmez, göldeki hilalde boşluk bırakmaz.
+  - Bayram mektubu (`ramadan_letters`) bayram sabahına kadar sahibine bile dönmez.
+  - Demo modunda sayfanın altından başka bir gün seçilebilir (`setPreviewDay`).
 - **Cron İşleri (`Europe/Istanbul`):**
-  - `letterCron`: `0 9 * * *` (09:00, günü gelen ortak mektuplar)
+  - `letterCron`: `0 9 * * *` (09:00, günü gelen ortak mektuplar ve bayram mektupları)
   - `inspirationCron`: `5 0 * * *` (00:05)
   - `intentionCron`: `0 8 * * *` (08:00)
   - `reminderCron`: `0 9 * * *` (09:00)
@@ -95,7 +101,7 @@ npm run test         # API (Jest) + veritabanı şeması (node:test, PGlite)
 3. İlham: 72 söz `verified`, 33 söz gizli. Meallerin ve gizli sözlerin ehli tarafından okunması gerekiyor (`docs/VERI.md`).
 4. Ödeme: sandbox testi, gerçek alıcı bilgileri, sonra `PAYMENTS_ENABLED`.
 5. Yasal metinler taslak.
-6. Sıradaki büyük adım Ramazan modu (Ramazan 8 Şubat 2027). Yapılmayan plan özellikleri: Cuma özeti cron'u, paylaşım kartı, AI analiz, aile paylaşımı.
+6. Ramazan defteri için akşam hatırlatması yok. Yapılmayan plan özellikleri: Cuma özeti cron'u, paylaşım kartı, AI analiz, aile paylaşımı.
 7. `docker-compose.yml` olmayan Dockerfile'lara bakıyor.
 8. `npm audit`: büyük sürüm yükseltmesi isteyen uyarılar var (iyzipay → request, node-cron, zod).
 

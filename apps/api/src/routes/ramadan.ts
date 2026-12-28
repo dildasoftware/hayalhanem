@@ -1,0 +1,142 @@
+/**
+ * @module routes/ramadan
+ * Ramazan defteri.
+ *
+ * GET    /              — kandiller ve bayram mektubunun durumu
+ * PUT    /lantern/:date — o akşamın cümlesi (varsa değiştirir)
+ * PUT    /letter        — bayram mektubunu yaz ya da baştan yaz
+ * DELETE /letter        — bayram mektubunu sil
+ *
+ * Kandiller günlük yazısıdır (`journal_entries.lantern`); silme ve düzeltme günlükten de olur.
+ */
+
+import { Router } from 'express';
+import {
+  canWriteLantern,
+  ramadanOn,
+  type ApiResponse,
+  type Ramadan,
+  type RamadanBook,
+} from '@hayalhanem/shared';
+import { env } from '../config/env';
+import { authMiddleware, supabaseAdmin } from '../middleware/auth';
+import { calendarDate } from '../utils/date';
+import { asyncHandler, HttpError, parseBody } from '../utils/http';
+import {
+  LanternSchema,
+  RamadanDateSchema,
+  RamadanLetterSchema,
+} from '../utils/validators';
+
+const router = Router();
+router.use(authMiddleware);
+
+function current(): { today: string; ramadan: Ramadan } {
+  const today = calendarDate(env.CRON_TIMEZONE);
+  const ramadan = ramadanOn(today);
+  if (!ramadan) throw new HttpError(404, 'Ramazan takvimi henüz girilmedi.');
+  return { today, ramadan };
+}
+
+function beforeBayram(): Ramadan {
+  const { ramadan } = current();
+  if (ramadan.stage === 'after')
+    throw new HttpError(400, 'Bayram geldi, mektup artık değiştirilemez.');
+  return ramadan;
+}
+
+router.get(
+  '/',
+  asyncHandler(async (req, res) => {
+    const { ramadan } = current();
+    const userId = req.user!.id;
+    const [lanterns, letter] = await Promise.all([
+      supabaseAdmin
+        .from('journal_entries')
+        .select('id, entry_date, content')
+        .eq('user_id', userId)
+        .eq('lantern', true)
+        .gte('entry_date', ramadan.start)
+        .lt('entry_date', ramadan.bayram)
+        .order('entry_date'),
+      supabaseAdmin
+        .from('ramadan_letters')
+        // Günü gelmeden mektup sorguya bile girmez
+        .select(ramadan.stage === 'after' ? 'written_at, content' : 'written_at')
+        .eq('user_id', userId)
+        .eq('hijri_year', ramadan.hijriYear)
+        .returns<{ written_at: string; content?: string }[]>(),
+    ]);
+    if (lanterns.error) throw lanterns.error;
+    if (letter.error) throw letter.error;
+
+    const mine = letter.data[0];
+    res.json({
+      success: true,
+      data: {
+        lanterns: lanterns.data,
+        letter: mine
+          ? { written_at: mine.written_at, content: mine.content ?? null }
+          : null,
+      },
+    } satisfies ApiResponse<RamadanBook>);
+  }),
+);
+
+router.put(
+  '/lantern/:date',
+  asyncHandler(async (req, res) => {
+    const { content } = parseBody(LanternSchema, req);
+    const date = RamadanDateSchema.safeParse(req.params.date);
+    const { today, ramadan } = current();
+    if (!date.success || !canWriteLantern(ramadan, date.data, today))
+      throw new HttpError(400, 'Yalnızca Ramazan’ın gelmiş günlerine yazabilirsin.');
+
+    const { error } = await supabaseAdmin.from('journal_entries').upsert(
+      {
+        user_id: req.user!.id,
+        entry_date: date.data,
+        lantern: true,
+        content,
+      },
+      { onConflict: 'user_id,entry_date,lantern' },
+    );
+    if (error) throw error;
+    res.json({ success: true, message: 'Kandilin gölde.' } satisfies ApiResponse);
+  }),
+);
+
+router.put(
+  '/letter',
+  asyncHandler(async (req, res) => {
+    const { content } = parseBody(RamadanLetterSchema, req);
+    const ramadan = beforeBayram();
+    const { error } = await supabaseAdmin.from('ramadan_letters').upsert(
+      {
+        user_id: req.user!.id,
+        hijri_year: ramadan.hijriYear,
+        opens_on: ramadan.bayram,
+        written_at: new Date().toISOString(),
+        content,
+      },
+      { onConflict: 'user_id,hijri_year' },
+    );
+    if (error) throw error;
+    res.json({ success: true, message: 'Mektubun mühürlendi.' } satisfies ApiResponse);
+  }),
+);
+
+router.delete(
+  '/letter',
+  asyncHandler(async (req, res) => {
+    const { error } = await supabaseAdmin
+      .from('ramadan_letters')
+      .delete()
+      .eq('user_id', req.user!.id)
+      .eq('hijri_year', beforeBayram().hijriYear);
+    if (error) throw error;
+    res.json({ success: true, message: 'Mektubun silindi.' } satisfies ApiResponse);
+  }),
+);
+
+export default router;

@@ -258,8 +258,12 @@ CREATE TABLE journal_entries (
   content      text        NOT NULL,
   created_at   timestamptz NOT NULL DEFAULT now(),
   updated_at   timestamptz,
+  -- Ramazan akşamının cümlesi ise true, değilse NULL (false olmaz: NULL'lar tekil sayılmaz)
+  lantern      boolean     CHECK (lantern),
   -- Bir niyet için günde tek kayıt; serbest yazılarda (NULL) sınır yok
-  UNIQUE (intention_id, entry_date)
+  UNIQUE (intention_id, entry_date),
+  -- Akşam başına tek kandil
+  UNIQUE (user_id, entry_date, lantern)
 );
 
 COMMENT ON TABLE journal_entries IS 'Spiritual journal; optionally linked to a recurring intention';
@@ -334,6 +338,21 @@ CREATE TABLE letter_pages (
   UNIQUE (letter_id, user_id)
 );
 
+-- ---------------------------------------------------------------------------
+-- 3.11 ramadan_letters — kendine yazılan, bayram sabahı açılan mektup
+-- ---------------------------------------------------------------------------
+CREATE TABLE ramadan_letters (
+  id          uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id     uuid        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  hijri_year  int         NOT NULL,
+  opens_on    date        NOT NULL,
+  content     text        NOT NULL,
+  written_at  timestamptz NOT NULL DEFAULT now(),
+  notified_at timestamptz,
+  UNIQUE (user_id, hijri_year)
+);
+
+COMMENT ON TABLE ramadan_letters IS 'A letter to oneself, sealed until the morning of Eid';
 COMMENT ON TABLE households IS 'A family or friend group sharing a garden';
 COMMENT ON TABLE amens IS 'One amen per person per shared dream';
 COMMENT ON TABLE household_letters IS 'Letters written together, sealed for everyone until opens_on';
@@ -380,6 +399,7 @@ CREATE INDEX idx_amens_user                  ON amens (user_id);
 CREATE INDEX idx_letters_household           ON household_letters (household_id);
 CREATE INDEX idx_letters_due                 ON household_letters (opens_on) WHERE notified_at IS NULL;
 CREATE INDEX idx_letter_pages_user           ON letter_pages (user_id);
+CREATE INDEX idx_ramadan_letters_due         ON ramadan_letters (opens_on) WHERE notified_at IS NULL;
 
 -- daily_inspirations
 CREATE INDEX idx_daily_inspirations_date           ON daily_inspirations (date DESC);
@@ -591,6 +611,7 @@ ALTER TABLE household_members  ENABLE ROW LEVEL SECURITY;
 ALTER TABLE amens              ENABLE ROW LEVEL SECURITY;
 ALTER TABLE household_letters  ENABLE ROW LEVEL SECURITY;
 ALTER TABLE letter_pages       ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ramadan_letters    ENABLE ROW LEVEL SECURITY;
 
 -- ---------------------------------------------------------------------------
 -- 6.1 users policies
@@ -782,8 +803,8 @@ CREATE UNIQUE INDEX idx_subscriptions_payment_token
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO service_role;
 
--- Okuma: hangi satırları göreceğini RLS politikaları belirler. Hane tabloları yok,
--- onları yalnızca API okur.
+-- Okuma: hangi satırları göreceğini RLS politikaları belirler. Hane tabloları yok; onları ve
+-- günü gelmemiş mektubu saklayan ramadan_letters tablosunu yalnızca API okur.
 GRANT SELECT
   ON users, dreams, reminders, inspirations, subscriptions, daily_inspirations,
      intentions, journal_entries, dream_steps

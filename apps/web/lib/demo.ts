@@ -17,6 +17,7 @@ import {
 } from '@hayalhanem/shared';
 import { todayIstanbul } from './date';
 import { demoAmens, demoHousehold, type DemoHousehold } from './demoHousehold';
+import { demoRamadan, type DemoRamadanLetter } from './demoRamadan';
 
 interface DemoDb {
   user: User;
@@ -27,6 +28,7 @@ interface DemoDb {
   intentions: Intention[];
   journal: JournalEntry[];
   household: DemoHousehold | null;
+  ramadanLetter: DemoRamadanLetter | null;
 }
 
 const KEY = 'hayalhanem-demo-v1';
@@ -81,6 +83,7 @@ function emptyDb(): DemoDb {
     intentions: [],
     journal: [],
     household: null,
+    ramadanLetter: null,
   };
 }
 
@@ -168,6 +171,33 @@ export async function demoApi(
           body,
           today,
         },
+        (message) => {
+          throw new DemoError(message);
+        },
+      ),
+    );
+  }
+  if (resource === 'ramadan') {
+    return ok(
+      demoRamadan(
+        db,
+        {
+          method: options.method ?? 'GET',
+          path: path.split('/').slice(2),
+          body,
+          today,
+          now,
+        },
+        (date, content) => ({
+          id: uid(),
+          user_id: USER_ID,
+          intention_id: null,
+          lantern: true,
+          entry_date: date,
+          content,
+          created_at: now,
+          updated_at: null,
+        }),
         (message) => {
           throw new DemoError(message);
         },

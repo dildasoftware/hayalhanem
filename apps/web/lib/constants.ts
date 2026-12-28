@@ -6,3 +6,5 @@ export const NAV_LINKS = [
   { href: '/ilham', label: 'İlham' },
   { href: '/abonelik', label: 'Planlar' },
 ];
+/** Yalnızca Ramazan mevsiminde menüye girer */
+export const RAMADAN_LINK = { href: '/ramazan', label: 'Ramazan' };

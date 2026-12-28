@@ -3,17 +3,24 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '../../hooks/useAuth';
-import { NAV_LINKS } from '../../lib/constants';
+import { useRamadanSeason } from '../../hooks/useRamadan';
+import { NAV_LINKS, RAMADAN_LINK } from '../../lib/constants';
 import Logo from './Logo';
 import MobileNav from './MobileNav';
 
 /** Üstü koyu olan sayfalar */
-const NIGHT_PAGES = ['/', '/dashboard', '/hayal-yaz', '/ilham', '/hane'];
+const NIGHT_PAGES = ['/', '/dashboard', '/hayal-yaz', '/ilham', '/hane', '/ramazan'];
 const NIGHT_PREFIXES = ['/hayal/', '/hane/', '/davet/'];
 
 export default function Header() {
   const pathname = usePathname();
   const { user, loading, signOut } = useAuth();
+  const season = useRamadanSeason();
+  // Planlar en sonda kalır
+  const links =
+    user && season
+      ? [...NAV_LINKS.slice(0, -1), RAMADAN_LINK, ...NAV_LINKS.slice(-1)]
+      : NAV_LINKS;
   const night =
     NIGHT_PAGES.includes(pathname) || NIGHT_PREFIXES.some((p) => pathname.startsWith(p));
 
@@ -21,8 +28,11 @@ export default function Header() {
     <header className={`absolute inset-x-0 top-0 z-30 ${night ? 'gece text-white' : ''}`}>
       <div className="sayfa flex h-20 items-center justify-between gap-6">
         <Logo />
-        <nav aria-label="Ana menü" className="hidden items-center gap-7 text-xl md:flex">
-          {NAV_LINKS.map((link) => (
+        <nav
+          aria-label="Ana menü"
+          className="hidden items-center gap-5 text-xl lg:flex xl:gap-7"
+        >
+          {links.map((link) => (
             <Link
               key={link.href}
               href={link.href}
@@ -63,7 +73,7 @@ export default function Header() {
             )}
           </span>
         </nav>
-        <MobileNav isLoggedIn={!!user} onSignOut={signOut} />
+        <MobileNav links={links} isLoggedIn={!!user} onSignOut={signOut} />
       </div>
     </header>
   );

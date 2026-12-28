@@ -162,6 +162,7 @@ test('hane tabloları tarayıcıdan okunamaz; paylaşılan hayalin içeriği sı
     'amens',
     'household_letters',
     'letter_pages',
+    'ramadan_letters',
   ])
     await assert.rejects(as(USER, `SELECT * FROM ${table}`), /permission denied/, table);
   const { rows } = await as(OTHER, 'SELECT title FROM dreams');
@@ -172,9 +173,22 @@ test('hane tabloları tarayıcıdan okunamaz; paylaşılan hayalin içeriği sı
   );
 });
 
+test('akşam başına tek kandil, serbest günlük yazısı sınırsız', async () => {
+  const write = (lantern) =>
+    db.query(`INSERT INTO journal_entries (user_id, entry_date, content, lantern)
+      VALUES ('${USER}', '2027-02-08', 'x', ${lantern})`);
+  await write('NULL');
+  await write('NULL');
+  await write('true');
+  await assert.rejects(write('true'), /duplicate key/);
+  await assert.rejects(write('false'), /check constraint/);
+});
+
 test('hesap silinince kişisel verinin tamamı silinir', async () => {
   await db.exec(`INSERT INTO journal_entries (user_id, entry_date, content)
     VALUES ('${USER}', '2027-01-01', 'gizli')`);
+  await db.exec(`INSERT INTO ramadan_letters (user_id, hijri_year, opens_on, content)
+    VALUES ('${USER}', 1448, '2027-03-09', 'gizli')`);
   await db.exec(`DELETE FROM auth.users WHERE id = '${USER}'`);
   for (const table of [
     'users',
@@ -185,6 +199,7 @@ test('hesap silinince kişisel verinin tamamı silinir', async () => {
     'dream_steps',
     'household_members',
     'letter_pages',
+    'ramadan_letters',
   ]) {
     const col = table === 'users' ? 'id' : 'user_id';
     const { rows } = await db.query(`SELECT 1 FROM ${table} WHERE ${col} = '${USER}'`);

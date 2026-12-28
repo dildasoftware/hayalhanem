@@ -9,6 +9,7 @@ import { createAir, createBirds, createMist, createSmoke } from './air';
 import { createDock, createHouse, createMosque } from './house';
 import { createGarden, GARDEN_CENTER, type GardenTree } from './garden';
 import { GRADE } from './grade';
+import { createLanterns } from './lanterns';
 import { createLand, createRocks, depthMap, heightAt, HOUSE_AT } from './land';
 import { LOOKS } from './looks';
 import {
@@ -41,7 +42,7 @@ export interface WorldState {
 }
 
 /** Kaydırma yolculuğu ya da sabit bakış */
-export type View = 'yolculuk' | 'gok' | 'mektup' | 'kapi' | 'bahce' | 'fidan';
+export type View = 'yolculuk' | 'gok' | 'mektup' | 'kapi' | 'bahce' | 'fidan' | 'kandil';
 
 export interface WorldOptions extends WorldState {
   view: View;
@@ -63,7 +64,8 @@ export interface World {
   setLights(list: SkyLight[]): void;
   /** Hayal bahçesi; focus verilirse "fidan" bakışı o ağaca yaklaşır */
   setGarden(trees: GardenTree[], focus?: string): void;
-  /** Pencereden çıkan ışığı ekrandaki yere uçurur; yerine varınca çözülür */
+  /** Göldeki Ramazan kandilleri; `drift` ile yenisi kıyıdan süzülür. "kandil" bakışında görünür */
+  setLanterns(count: number, total: number, drift?: boolean): void;
   /** Işık göğe yükselir; `tree` verilirse pencereden değil o ağaçtan çıkar */
   release(x: number, y: number, tree?: string): Promise<void>;
   pointer(x: number, y: number): void;
@@ -96,6 +98,7 @@ const WIDE: Record<View, Shot[]> = {
   bahce: [{ p: 0, at: [-11, 4.4, -5], to: [-21.5, 4.6, -28], fov: 48 }],
   // Ağacın yerine ve boyuna göre her karede hesaplanır
   fidan: [{ p: 0, at: [-14, 2.4, -14], to: [-16, 2, -24], fov: 42 }],
+  kandil: [{ p: 0, at: [-2, 17, -28], to: [-8.5, 5.5, -76], fov: 48 }],
 };
 /** Dik ekranda yazı üstte, ev altta durur */
 const TALL: Record<View, Shot[]> = {
@@ -113,6 +116,7 @@ const TALL: Record<View, Shot[]> = {
   kapi: [{ p: 0, at: [2, 2.6, 13], to: [8.5, 8, -20], fov: 62 }],
   bahce: [{ p: 0, at: [-16, 5.6, 4], to: [-17.5, 10, -28], fov: 64 }],
   fidan: [{ p: 0, at: [-14, 2.4, -14], to: [-14, 2, -24], fov: 50 }],
+  kandil: [{ p: 0, at: [6, 20, -24], to: [6, 15, -76], fov: 62 }],
 };
 
 const MOON = {
@@ -230,6 +234,7 @@ export async function createWorld(
   const flowers = createFlowers(u, small ? 180 : 420);
   const air = createAir(u, small ? 500 : 1500);
   const mist = createMist(u, glow);
+  const lanterns = createLanterns(glow);
   scene.add(
     mosque,
     rocks,
@@ -243,7 +248,7 @@ export async function createWorld(
     garden.group,
     forest,
   );
-  scene.add(grass.mesh, flowers, air.group, mist.group, smoke.mesh);
+  scene.add(grass.mesh, flowers, air.group, mist.group, smoke.mesh, lanterns.group);
 
   const key = new THREE.DirectionalLight(0xffffff, 1);
   key.castShadow = true;
@@ -554,6 +559,8 @@ export async function createWorld(
     sky.tick(clock);
     sky.turn(clock * 0.0009 + shown * 1.1);
     mist.tick(clock);
+    lanterns.group.visible = view === 'kandil' && lanterns.count > 0;
+    if (lanterns.group.visible) lanterns.tick(clock);
 
     const flick = 1 + Math.sin(clock * 9.1) * 0.05 + Math.sin(clock * 23.7) * 0.04;
     for (const l of lamps)
@@ -699,6 +706,9 @@ export async function createWorld(
     },
     setGarden(trees, focus) {
       garden.set(trees, focus);
+    },
+    setLanterns(count, total, drift = false) {
+      lanterns.set(count, total, drift);
     },
     release(x, y, tree) {
       const node = makeOrb(true);

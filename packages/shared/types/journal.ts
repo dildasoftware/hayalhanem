@@ -48,6 +48,8 @@ export interface JournalEntry {
   /** YYYY-MM-DD */
   entry_date: string;
   content: string;
+  /** Ramazan akşamının cümlesi */
+  lantern?: boolean | null;
   created_at: string;
   updated_at: string | null;
   intention?: Pick<Intention, 'title'> | null;

@@ -3,15 +3,16 @@
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { NAV_LINKS } from '../../lib/constants';
 import Logo from './Logo';
 
-const item = 'block py-3 font-display text-4xl';
+const item = 'block py-2.5 font-display text-4xl';
 
 export default function MobileNav({
+  links,
   isLoggedIn,
   onSignOut,
 }: {
+  links: { href: string; label: string }[];
   isLoggedIn: boolean;
   onSignOut: () => void;
 }) {
@@ -21,7 +22,7 @@ export default function MobileNav({
   const close = () => ref.current?.close();
 
   return (
-    <div className="md:hidden">
+    <div className="lg:hidden">
       <button
         onClick={() => ref.current?.showModal()}
         className="-mr-2 px-2 py-2 text-xl font-bold"
@@ -41,7 +42,7 @@ export default function MobileNav({
           </button>
         </div>
         <nav aria-label="Mobil menü" className="sayfa pt-8">
-          {NAV_LINKS.map((link) => (
+          {links.map((link) => (
             <Link key={link.href} href={link.href} onClick={close} className={item}>
               {link.label}
             </Link>

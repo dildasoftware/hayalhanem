@@ -1,6 +1,7 @@
 /**
  * @module services/cron/letterCron
- * Açılış günü gelen ortak mektupları hane halkına haber verir. Her gün 09:00 İstanbul.
+ * Açılış günü gelen ortak mektupları hane halkına, bayram mektuplarını sahibine haber
+ * verir. Her gün 09:00 İstanbul.
  *
  * Mektubun açılması bu işe bağlı değildir; tarih gelince API sayfaları kendiliğinden açar.
  */
@@ -11,7 +12,7 @@ import { supabaseAdmin } from '../../middleware/auth';
 import { calendarDate } from '../../utils/date';
 import { fetchAll } from '../../utils/http';
 import { logger } from '../../utils/logger';
-import { sendLetterOpenedEmail } from '../mail/mailService';
+import { sendLetterOpenedEmail, sendRamadanLetterEmail } from '../mail/mailService';
 
 let task: ScheduledTask | null = null;
 
@@ -81,8 +82,48 @@ export async function processLetters(): Promise<void> {
   }
 }
 
+interface DueRamadanLetter {
+  id: string;
+  users: { email: string; name: string; email_reminders: boolean };
+}
+
+export async function processRamadanLetters(): Promise<void> {
+  try {
+    const letters = await fetchAll<DueRamadanLetter>((from, to) =>
+      supabaseAdmin
+        .from('ramadan_letters')
+        .select('id, users(email, name, email_reminders)')
+        .lte('opens_on', calendarDate(env.CRON_TIMEZONE))
+        .is('notified_at', null)
+        .order('id')
+        .range(from, to)
+        .returns<DueRamadanLetter[]>(),
+    );
+    for (const { id, users: user } of letters) {
+      try {
+        if (user.email_reminders) await sendRamadanLetterEmail(user, `ramadan-${id}`);
+        const { error } = await supabaseAdmin
+          .from('ramadan_letters')
+          .update({ notified_at: new Date().toISOString() })
+          .eq('id', id);
+        if (error) throw error;
+      } catch (err) {
+        logger.error('Failed to send Ramadan letter email', err);
+      }
+    }
+    logger.info(`Ramadan letters completed: ${letters.length}`);
+  } catch (err) {
+    logger.error('Ramadan letters fatal error', err);
+  }
+}
+
+async function processAll(): Promise<void> {
+  await processLetters();
+  await processRamadanLetters();
+}
+
 export function initLetterCron(): ScheduledTask {
-  task = cron.schedule('0 9 * * *', processLetters, {
+  task = cron.schedule('0 9 * * *', processAll, {
     scheduled: true,
     timezone: env.CRON_TIMEZONE,
   });

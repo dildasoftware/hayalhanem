@@ -34,7 +34,8 @@ export type TemplateName =
   | 'mail_weekly'
   | 'mail_renewal'
   | 'mail_intentions'
-  | 'mail_letter';
+  | 'mail_letter'
+  | 'mail_ramadan';
 
 const url = (pathname: string): string => new URL(pathname, env.APP_URL).toString();
 
@@ -236,6 +237,19 @@ export async function sendLetterOpenedEmail(
     letterUrl: url(`/hane/mektup/${letter.id}`),
   });
   await deliver(user.email, 'Birlikte yazdığınız mektup açıldı 💌', html, idempotencyKey);
+}
+
+/** Ramazan'da kendine yazdığı mektup bayram sabahı açıldı. */
+export async function sendRamadanLetterEmail(
+  user: EmailUser,
+  idempotencyKey: string,
+): Promise<void> {
+  const html = renderTemplate('mail_ramadan', {
+    name: user.name,
+    email: user.email,
+    bookUrl: url('/ramazan'),
+  });
+  await deliver(user.email, 'Bayram mektubun açıldı 🌙', html, idempotencyKey);
 }
 
 /** Haftalık Cuma özeti (cron'u henüz yok). */

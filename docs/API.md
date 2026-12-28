@@ -294,3 +294,13 @@ Platform istatistiklerini döner.
 | `GET /api/household/letters/:id` | Mektup. Açılış gününe kadar `pages` yalnızca kendi sayfanı içerir |
 | `PUT` / `DELETE /api/household/letters/:id/page` | Kendi sayfanı yazar ya da siler |
 | `DELETE /api/household/letters/:id` | Başlatan kişi, başkası yazmadıysa kaldırır |
+
+## Ramazan defteri
+
+Hepsi giriş ister. Hangi Ramazan olduğuna sunucu, Diyanet listesine bakarak karar verir (`packages/shared/types/ramadan.ts`).
+
+| Uç | Açıklama |
+|---|---|
+| `GET /api/ramadan` | `lanterns`: yazılan akşamlar. `letter`: bayram mektubu; `content` bayram sabahına kadar `null` |
+| `PUT /api/ramadan/lantern/:date` | `{ "content": "..." }` o akşamın cümlesi. Gelecek güne yazılamaz |
+| `PUT` / `DELETE /api/ramadan/letter` | Bayram mektubunu yazar (varsa yerine geçer) ya da siler. Bayramdan sonra kapalı |

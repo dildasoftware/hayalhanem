@@ -35,6 +35,8 @@ interface Props {
   /** "fidan" bakışının yaklaşacağı ağaç */
   focus?: string;
   onTree?: (id: string, x: number, y: number) => void;
+  /** Göldeki Ramazan kandilleri: kaç tane, hilalin kaç yeri var */
+  lanterns?: { count: number; total: number };
   /** 3B sahne yokken saatin görseli yerine gösterilecek resim */
   poster?: string;
   /** 3B sahne çalışınca true, yerine görsel gösterilince false */
@@ -98,6 +100,7 @@ const World = forwardRef<WorldHandle, Props>(function World(
     trees,
     focus,
     onTree,
+    lanterns,
     onLive,
     poster,
     className = '',
@@ -131,6 +134,7 @@ const World = forwardRef<WorldHandle, Props>(function World(
     trees,
     focus,
     onTree,
+    lanterns,
     onLive,
   };
   // Sayfadaki örtüler sahnenin ışığına uyar (globals.css)
@@ -174,6 +178,8 @@ const World = forwardRef<WorldHandle, Props>(function World(
       world.onLight = (id, x, y) => state.current.onLight?.(id, x, y);
       world.onTree = (id, x, y) => state.current.onTree?.(id, x, y);
       if (state.current.trees) world.setGarden(state.current.trees, state.current.focus);
+      const lit = state.current.lanterns;
+      if (lit) world.setLanterns(lit.count, lit.total);
       world.resize();
       const instant = first || !!reduced;
       world.setView(view, instant ? 0 : undefined);
@@ -273,6 +279,7 @@ const World = forwardRef<WorldHandle, Props>(function World(
       if (top && mine && engine.current) {
         mine.engine.stop();
         mine.engine.setLights([]);
+        mine.engine.setLanterns(0, 0);
         mine.engine.onLight = mine.engine.onTree = null;
       }
       drop();
@@ -296,6 +303,17 @@ const World = forwardRef<WorldHandle, Props>(function World(
     engine.current?.setGarden(trees, focus);
     if (reduced) engine.current?.still();
   }, [trees, focus, reduced]);
+
+  const lit = lanterns?.count;
+  const total = lanterns?.total;
+  // Hazır gelen kandiller yerinde durur, yalnızca sonradan bırakılan süzülür
+  const placed = useRef(false);
+  useEffect(() => {
+    if (lit === undefined || total === undefined) return;
+    engine.current?.setLanterns(lit, total, placed.current && !reduced);
+    placed.current = true;
+    if (reduced) engine.current?.still();
+  }, [lit, total, reduced]);
 
   useImperativeHandle(
     ref,

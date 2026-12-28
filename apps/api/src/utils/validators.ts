@@ -277,6 +277,26 @@ export const CreateJournalEntrySchema = z.object({
 
 export const UpdateJournalEntrySchema = z.object({ content: journalContent });
 
+// ─── Ramazan ──────────────────────────────────────────────────────
+
+export const RamadanDateSchema = z.string().date('Geçerli bir tarih seç');
+
+export const LanternSchema = z.object({
+  content: z
+    .string()
+    .trim()
+    .min(1, 'Bir cümle yaz')
+    .max(1000, 'En fazla 1000 karakter yazabilirsin'),
+});
+
+export const RamadanLetterSchema = z.object({
+  content: z
+    .string()
+    .trim()
+    .min(1, 'Mektubun boş olamaz')
+    .max(10000, 'Mektubun en fazla 10.000 karakter olabilir'),
+});
+
 // ─── Hane halkı ───────────────────────────────────────────────────
 
 export const HouseholdNameSchema = z.object({
