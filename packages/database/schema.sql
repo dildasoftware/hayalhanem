@@ -264,6 +264,20 @@ CREATE TABLE journal_entries (
 
 COMMENT ON TABLE journal_entries IS 'Spiritual journal; optionally linked to a recurring intention';
 
+-- ---------------------------------------------------------------------------
+-- 3.9 dream_steps — hayale giden adımlar; tamamlandıkça hayalin ağacı büyür
+-- ---------------------------------------------------------------------------
+CREATE TABLE dream_steps (
+  id         uuid         PRIMARY KEY DEFAULT gen_random_uuid(),
+  dream_id   uuid         NOT NULL REFERENCES dreams(id) ON DELETE CASCADE,
+  user_id    uuid         NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title      varchar(200) NOT NULL,
+  done_at    timestamptz,
+  created_at timestamptz  NOT NULL DEFAULT now()
+);
+
+COMMENT ON TABLE dream_steps IS 'Small steps towards a dream; completed ones make its tree grow';
+
 -- ============================================================================
 -- 4. INDEXES
 -- ============================================================================
@@ -294,6 +308,8 @@ CREATE INDEX idx_subscriptions_status  ON subscriptions (status);
 -- intentions & journal
 CREATE INDEX idx_intentions_user_id ON intentions (user_id);
 CREATE INDEX idx_intentions_active  ON intentions (id) WHERE is_active AND email_prompt;
+CREATE INDEX idx_dream_steps_dream  ON dream_steps (dream_id, created_at);
+CREATE INDEX idx_dream_steps_user   ON dream_steps (user_id);
 CREATE INDEX idx_journal_user_date  ON journal_entries (user_id, entry_date DESC);
 
 -- daily_inspirations
@@ -425,6 +441,7 @@ ALTER TABLE subscriptions      ENABLE ROW LEVEL SECURITY;
 ALTER TABLE daily_inspirations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE intentions         ENABLE ROW LEVEL SECURITY;
 ALTER TABLE journal_entries    ENABLE ROW LEVEL SECURITY;
+ALTER TABLE dream_steps        ENABLE ROW LEVEL SECURITY;
 
 -- ---------------------------------------------------------------------------
 -- 6.1 users policies
@@ -530,6 +547,10 @@ CREATE POLICY journal_select_own ON journal_entries
   FOR SELECT
   USING (user_id = auth.uid());
 
+CREATE POLICY dream_steps_select_own ON dream_steps
+  FOR SELECT
+  USING (user_id = auth.uid());
+
 -- ============================================================================
 -- 7. ADMIN / SERVICE ROLE POLICIES
 -- Supabase service_role key bypasses RLS by default, so these are not
@@ -608,7 +629,7 @@ CREATE UNIQUE INDEX idx_subscriptions_payment_token
 -- ============================================================================
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE
   ON users, dreams, reminders, inspirations, subscriptions, daily_inspirations,
-     intentions, journal_entries
+     intentions, journal_entries, dream_steps
   FROM anon, authenticated;
 
 -- Kullanıcı yalnızca zararsız profil alanlarını doğrudan güncelleyebilir

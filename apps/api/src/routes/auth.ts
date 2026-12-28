@@ -356,11 +356,12 @@ router.get(
         supabaseAdmin.from(table).select('*').eq('user_id', userId).order('id').range(from, to),
       );
 
-    const [profile, dreams, reminders, intentions, journal, subscriptions] = await Promise.all([
+    const [profile, dreams, steps, reminders, intentions, journal, subscriptions] = await Promise.all([
       fetchAll((from, to) =>
         supabaseAdmin.from('users').select('*').eq('id', userId).range(from, to),
       ),
       owned('dreams'),
+      owned('dream_steps'),
       owned('reminders'),
       owned('intentions'),
       owned('journal_entries'),
@@ -373,6 +374,7 @@ router.get(
         exported_at: new Date().toISOString(),
         profile: profile[0] ?? null,
         dreams,
+        dream_steps: steps,
         reminders,
         intentions,
         journal_entries: journal,

@@ -7,7 +7,9 @@
 import {
   computeStreak,
   isIntentionDue,
+  MAX_STEPS,
   type Dream,
+  type DreamStep,
   type Intention,
   type JournalEntry,
   type Reminder,
@@ -17,7 +19,9 @@ import { todayIstanbul } from './date';
 
 interface DemoDb {
   user: User;
-  dreams: Dream[];
+  /** Adım sayıları saklanmaz, okurken hesaplanır */
+  dreams: Omit<Dream, 'steps_total' | 'steps_done'>[];
+  steps: DreamStep[];
   reminders: Reminder[];
   intentions: Intention[];
   journal: JournalEntry[];
@@ -70,6 +74,7 @@ function emptyDb(): DemoDb {
       updated_at: null,
     },
     dreams: [],
+    steps: [],
     reminders: [],
     intentions: [],
     journal: [],
@@ -82,7 +87,8 @@ function load(): DemoDb {
   if (memory) return memory;
   try {
     const raw = localStorage.getItem(KEY);
-    memory = raw ? (JSON.parse(raw) as DemoDb) : emptyDb();
+    // Eski demo kayıtlarında sonradan eklenen alanlar eksik olabilir
+    memory = raw ? { ...emptyDb(), ...(JSON.parse(raw) as DemoDb) } : emptyDb();
   } catch {
     memory = emptyDb();
   }
@@ -126,7 +132,7 @@ export async function demoApi(
   const [path, query = ''] = endpoint.split('?');
   const params = new URLSearchParams(query);
   const body = options.body ? JSON.parse(options.body as string) : {};
-  const [, resource, id, action] = path.split('/');
+  const [, resource, id, action, stepId] = path.split('/');
   const route = `${options.method ?? 'GET'} ${resource}`;
   const db = load();
   const today = todayIstanbul();
@@ -135,6 +141,40 @@ export async function demoApi(
     save(db);
     return { success: true, data };
   };
+
+  const counted = (d: DemoDb['dreams'][number]): Dream => {
+    const steps = db.steps.filter((s) => s.dream_id === d.id);
+    return {
+      ...d,
+      steps_total: steps.length,
+      steps_done: steps.filter((s) => s.done_at).length,
+    };
+  };
+  if (resource === 'dreams' && action === 'steps') {
+    if (find(db.dreams, id, 'Hayal').status !== 'active')
+      throw new DemoError('Bu hayalin adımları artık değiştirilemez.');
+    if (options.method === 'POST') {
+      if (db.steps.filter((s) => s.dream_id === id).length >= MAX_STEPS)
+        throw new DemoError(`Bir hayalin en fazla ${MAX_STEPS} adımı olabilir.`);
+      const step = {
+        id: uid(),
+        dream_id: id,
+        title: body.title,
+        done_at: null,
+        created_at: now,
+      };
+      db.steps.push(step);
+      return ok(step);
+    }
+    const step = find(db.steps, stepId, 'Adım');
+    if (options.method === 'DELETE') {
+      db.steps = db.steps.filter((s) => s !== step);
+      return ok();
+    }
+    if (body.title) step.title = body.title;
+    if (body.done !== undefined) step.done_at = body.done ? (step.done_at ?? now) : null;
+    return ok(step);
+  }
 
   switch (route) {
     case 'GET dreams': {
@@ -160,13 +200,17 @@ export async function demoApi(
       }
       if (id) {
         const dream = find(db.dreams, id, 'Hayal');
-        return ok({ ...dream, reminders: db.reminders.filter((r) => r.dream_id === id) });
+        return ok({
+          ...counted(dream),
+          reminders: db.reminders.filter((r) => r.dream_id === id),
+          steps: db.steps.filter((s) => s.dream_id === id),
+        });
       }
       const status = params.get('status');
       return {
         success: true,
         ...paginate(
-          db.dreams.filter((d) => !status || d.status === status),
+          db.dreams.filter((d) => !status || d.status === status).map(counted),
           params,
         ),
       };
@@ -174,7 +218,7 @@ export async function demoApi(
     case 'POST dreams': {
       const intervals: number[] = [...body.remind_intervals].sort((a, b) => a - b);
       const dates = intervals.map((m) => addMonths(now, m));
-      const dream: Dream = {
+      const dream: DemoDb['dreams'][number] = {
         id: uid(),
         user_id: USER_ID,
         title: body.title,
@@ -205,7 +249,7 @@ export async function demoApi(
           created_at: now,
         })),
       );
-      return ok(dream);
+      return ok(counted(dream));
     }
     case 'PUT dreams': {
       if (action !== 'fulfill') break;
@@ -223,7 +267,7 @@ export async function demoApi(
           responded_at: now,
           note: body.note ?? null,
         });
-      return ok(dream);
+      return ok(counted(dream));
     }
     case 'DELETE dreams':
       find(db.dreams, id, 'Hayal').status = 'abandoned';

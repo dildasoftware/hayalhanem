@@ -85,6 +85,20 @@ export const FulfillDreamSchema = z.object({
   note: z.string().max(2000, 'Not en fazla 2000 karakter olabilir').trim().optional(),
 });
 
+const stepTitle = z
+  .string()
+  .trim()
+  .min(1, 'Adım boş olamaz')
+  .max(200, 'Adım en fazla 200 karakter olabilir');
+
+export const CreateStepSchema = z.object({ title: stepTitle });
+
+export const UpdateStepSchema = z
+  .object({ title: stepTitle.optional(), done: z.boolean().optional() })
+  .refine((b) => b.title !== undefined || b.done !== undefined, {
+    message: 'Değiştirilecek bir alan gönder',
+  });
+
 /** Inferred TS type for FulfillDreamSchema */
 export type FulfillDreamBody = z.infer<typeof FulfillDreamSchema>;
 

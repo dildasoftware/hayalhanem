@@ -87,6 +87,17 @@ test('kullanıcı yalnızca kendi hayalini görür', async () => {
   assert.deepEqual(rows, [{ title: 'Benim' }]);
 });
 
+test('adımlar yalnızca sahibine görünür, tarayıcıdan yazılamaz', async () => {
+  await db.exec(`INSERT INTO dream_steps (dream_id, user_id, title)
+    SELECT id, user_id, 'Adım: ' || title FROM dreams`);
+  const { rows } = await as(USER, 'SELECT title FROM dream_steps');
+  assert.deepEqual(rows, [{ title: 'Adım: Benim' }]);
+  await assert.rejects(
+    as(USER, `UPDATE dream_steps SET done_at = now()`),
+    /permission denied/,
+  );
+});
+
 test('niyet zamanlaması tutarsız olamaz', async () => {
   const insert = (cols, vals) =>
     db.query(
@@ -105,7 +116,14 @@ test('hesap silinince kişisel verinin tamamı silinir', async () => {
   await db.exec(`INSERT INTO journal_entries (user_id, entry_date, content)
     VALUES ('${USER}', '2027-01-01', 'gizli')`);
   await db.exec(`DELETE FROM auth.users WHERE id = '${USER}'`);
-  for (const table of ['users', 'dreams', 'reminders', 'intentions', 'journal_entries']) {
+  for (const table of [
+    'users',
+    'dreams',
+    'reminders',
+    'intentions',
+    'journal_entries',
+    'dream_steps',
+  ]) {
     const col = table === 'users' ? 'id' : 'user_id';
     const { rows } = await db.query(`SELECT 1 FROM ${table} WHERE ${col} = '${USER}'`);
     assert.equal(rows.length, 0, table);

@@ -29,6 +29,9 @@ export interface Dream {
   fulfilled_at: string | null;
   is_private: boolean;
   tags: string[];
+  /** Hayale giden adımların sayısı ve tamamlananları */
+  steps_total: number;
+  steps_done: number;
   created_at: string;
 }
 

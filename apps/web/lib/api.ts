@@ -8,6 +8,7 @@ import { demoApi } from './demo';
 import { isDemoMode, supabase } from './supabase';
 import type {
   Dream,
+  DreamStep,
   CreateDreamInput,
   FulfillDreamInput,
   DashboardStats,
@@ -88,8 +89,8 @@ export async function getDreams(
   return fetchApi<PaginatedResponse<Dream>>(`/dreams?${params.toString()}`);
 }
 
-/** Hayal + hatırlatma geçmişi */
-export type DreamDetail = Dream & { reminders: Reminder[] };
+/** Hayal, adımları ve hatırlatma geçmişi */
+export type DreamDetail = Dream & { reminders: Reminder[]; steps: DreamStep[] };
 
 /**
  * ID'ye göre tek bir hayal çeker.
@@ -128,6 +129,33 @@ export async function deleteDream(dreamId: string): Promise<ApiResponse<void>> {
   return fetchApi<ApiResponse<void>>(`/dreams/${dreamId}`, {
     method: 'DELETE',
   });
+}
+
+// ─── Adımlar ──────────────────────────────────────────────────────────────────
+
+export async function addStep(
+  dreamId: string,
+  title: string,
+): Promise<ApiResponse<DreamStep>> {
+  return fetchApi(`/dreams/${dreamId}/steps`, {
+    method: 'POST',
+    body: JSON.stringify({ title }),
+  });
+}
+
+export async function setStepDone(
+  dreamId: string,
+  stepId: string,
+  done: boolean,
+): Promise<ApiResponse<DreamStep>> {
+  return fetchApi(`/dreams/${dreamId}/steps/${stepId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ done }),
+  });
+}
+
+export async function deleteStep(dreamId: string, stepId: string): Promise<ApiResponse> {
+  return fetchApi(`/dreams/${dreamId}/steps/${stepId}`, { method: 'DELETE' });
 }
 
 // ─── Dashboard API ────────────────────────────────────────────────────────────

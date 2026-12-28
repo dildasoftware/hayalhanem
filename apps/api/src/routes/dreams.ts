@@ -16,6 +16,7 @@
  * GET    /:id        — tek hayal + hatırlatmalar
  * PUT    /:id/fulfill — hayali gerçekleştir
  * DELETE /:id        — hayali sil (soft delete)
+ * /:id/steps         — hayale giden adımlar (bkz. routes/steps)
  */
 
 import { Router, Request, Response } from 'express';
@@ -27,9 +28,11 @@ import {
   DreamListQuerySchema,
 } from '../utils/validators';
 import { logger } from '../utils/logger';
+import stepsRouter from './steps';
 import { sendFulfilledEmail, sendWelcomeEmail } from '../services/mail/mailService';
 import type {
   Dream,
+  DreamStep,
   Reminder,
   ApiResponse,
   PaginatedResponse,
@@ -40,6 +43,19 @@ const router = Router();
 
 // Tüm dream route'ları kimlik doğrulaması gerektirir
 router.use(authMiddleware);
+router.use('/:id/steps', stepsRouter);
+
+/** Hayalle birlikte adımların yalnızca tamamlanma bilgisi çekilir */
+const WITH_STEPS = '*, steps:dream_steps(done_at)';
+
+function withCounts(row: Record<string, unknown>): Dream {
+  const { steps, ...dream } = row as { steps?: Pick<DreamStep, 'done_at'>[] };
+  return {
+    ...dream,
+    steps_total: steps?.length ?? 0,
+    steps_done: steps?.filter((s) => s.done_at).length ?? 0,
+  } as Dream;
+}
 
 // ─── Helper: Hatırlatma Tarihlerini Hesapla ───────────────────────────────────
 
@@ -140,7 +156,7 @@ router.post(
       const { data: insertedDream, error: insertError } = await supabaseAdmin
         .from('dreams')
         .insert(dream)
-        .select('*')
+        .select(WITH_STEPS)
         .single();
 
       if (insertError) {
@@ -200,7 +216,7 @@ router.post(
 
       res.status(201).json({
         success: true,
-        data: insertedDream as Dream,
+        data: withCounts(insertedDream),
         message: 'Hayaliniz başarıyla oluşturuldu.',
       } satisfies ApiResponse<Dream>);
     } catch (err) {
@@ -235,7 +251,7 @@ router.get(
 
       let query = supabaseAdmin
         .from('dreams')
-        .select('*', { count: 'exact' })
+        .select(WITH_STEPS, { count: 'exact' })
         .eq('user_id', userId)
         .order('created_at', { ascending: false })
         .range(offset, offset + limit - 1);
@@ -262,7 +278,7 @@ router.get(
 
       res.status(200).json({
         success: true,
-        data: (dreams ?? []) as Dream[],
+        data: (dreams ?? []).map(withCounts),
         total,
         page,
         limit,
@@ -369,7 +385,7 @@ router.get(
 
       const { data: dream, error } = await supabaseAdmin
         .from('dreams')
-        .select('*')
+        .select('*, steps:dream_steps(id, dream_id, title, done_at, created_at)')
         .eq('id', dreamId)
         .eq('user_id', userId) // RLS + sahiplik kontrolü
         .single();
@@ -391,7 +407,10 @@ router.get(
       res.status(200).json({
         success: true,
         data: {
-          ...(dream as Dream),
+          ...withCounts(dream),
+          steps: (dream.steps as DreamStep[]).sort((a, b) =>
+            a.created_at.localeCompare(b.created_at),
+          ),
           reminders: (reminders ?? []) as Reminder[],
         },
       } satisfies ApiResponse);
@@ -464,7 +483,7 @@ router.put(
         .from('dreams')
         .update({ status: newStatus, fulfilled_at: fulfilledAt })
         .eq('id', dreamId)
-        .select('*')
+        .select(WITH_STEPS)
         .single();
 
       if (updateError) {
@@ -526,7 +545,7 @@ router.put(
 
       res.status(200).json({
         success: true,
-        data: updatedDream as Dream,
+        data: withCounts(updatedDream),
         message:
           response === 'yes'
             ? 'Tebrikler! Hayaliniz gerçekleşti! 🎉'

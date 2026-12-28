@@ -126,7 +126,21 @@ Kullanıcının hayallerini listeler.
 
 ### GET /api/dreams/:id
 
-Tek hayal detayını hatırlatma geçmişiyle birlikte döner.
+Tek hayal detayını hatırlatma geçmişi (`reminders`) ve adımlarıyla (`steps`) birlikte döner.
+
+Hayal yanıtlarının tümünde `steps_total` ve `steps_done` sayıları bulunur.
+
+### POST /api/dreams/:id/steps
+
+Hayale adım ekler: `{ "title": "Pasaport başvurusu yap" }`. Hayal başına en fazla 12 adım; yalnızca aktif hayallere eklenir.
+
+### PATCH /api/dreams/:id/steps/:stepId
+
+`{ "done": true }` adımı tamamlar, `false` geri alır. `title` ile adı değişir.
+
+### DELETE /api/dreams/:id/steps/:stepId
+
+Adımı siler.
 
 ### PUT /api/dreams/:id/fulfill
 
