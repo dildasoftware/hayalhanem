@@ -356,7 +356,18 @@ router.get(
         supabaseAdmin.from(table).select('*').eq('user_id', userId).order('id').range(from, to),
       );
 
-    const [profile, dreams, steps, reminders, intentions, journal, subscriptions] = await Promise.all([
+    const [
+      profile,
+      dreams,
+      steps,
+      reminders,
+      intentions,
+      journal,
+      subscriptions,
+      membership,
+      pages,
+      amens,
+    ] = await Promise.all([
       fetchAll((from, to) =>
         supabaseAdmin.from('users').select('*').eq('id', userId).range(from, to),
       ),
@@ -366,6 +377,15 @@ router.get(
       owned('intentions'),
       owned('journal_entries'),
       owned('subscriptions'),
+      fetchAll((from, to) =>
+        supabaseAdmin
+          .from('household_members')
+          .select('joined_at, households(name)')
+          .eq('user_id', userId)
+          .range(from, to),
+      ),
+      owned('letter_pages'),
+      owned('amens'),
     ]);
 
     res.json({
@@ -379,6 +399,9 @@ router.get(
         intentions,
         journal_entries: journal,
         subscriptions,
+        household: membership[0] ?? null,
+        letter_pages: pages,
+        amens,
       },
     } satisfies ApiResponse);
   }),

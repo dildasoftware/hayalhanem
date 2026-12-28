@@ -278,6 +278,67 @@ CREATE TABLE dream_steps (
 
 COMMENT ON TABLE dream_steps IS 'Small steps towards a dream; completed ones make its tree grow';
 
+-- ---------------------------------------------------------------------------
+-- 3.10 households — hane halkı
+-- Haneye yalnızca paylaşılan hayalin adı ve ağacı görünür; mektup ve adımlar sahibinde kalır.
+-- ---------------------------------------------------------------------------
+CREATE TABLE households (
+  id                uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+  name              varchar(80) NOT NULL,
+  owner_id          uuid        REFERENCES users(id) ON DELETE SET NULL,
+  -- Bağlantıyı bilen katılabilir; bu yüzden kod uzun, süreli ve yenilenebilir
+  invite_code       varchar(64) UNIQUE,
+  invite_expires_at timestamptz,
+  created_at        timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE household_members (
+  -- Birincil anahtar kullanıcı: herkes aynı anda tek bir hanede olabilir
+  user_id      uuid        PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  household_id uuid        NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+  joined_at    timestamptz NOT NULL DEFAULT now()
+);
+
+-- Boşsa hayal yalnızca sahibinindir
+ALTER TABLE dreams
+  ADD COLUMN household_id uuid REFERENCES households(id) ON DELETE SET NULL;
+
+-- "Âmin": hayal başına kişi başı bir kez
+CREATE TABLE amens (
+  -- (dream_id, user_id) birincil anahtar yapılmaz: PostgREST amens'i ara tablo sayar ve
+  -- dreams → users ilişkisi belirsizleşip hatırlatma sorgusunu bozar
+  id         uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+  dream_id   uuid        NOT NULL REFERENCES dreams(id) ON DELETE CASCADE,
+  user_id    uuid        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (dream_id, user_id)
+);
+
+-- Birlikte yazılıp seçilen günde açılan mektup
+CREATE TABLE household_letters (
+  id           uuid         PRIMARY KEY DEFAULT gen_random_uuid(),
+  household_id uuid         NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+  created_by   uuid         REFERENCES users(id) ON DELETE SET NULL,
+  title        varchar(120) NOT NULL,
+  opens_on     date         NOT NULL,
+  notified_at  timestamptz,
+  created_at   timestamptz  NOT NULL DEFAULT now()
+);
+
+CREATE TABLE letter_pages (
+  id         uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+  letter_id  uuid        NOT NULL REFERENCES household_letters(id) ON DELETE CASCADE,
+  user_id    uuid        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  content    text        NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (letter_id, user_id)
+);
+
+COMMENT ON TABLE households IS 'A family or friend group sharing a garden';
+COMMENT ON TABLE amens IS 'One amen per person per shared dream';
+COMMENT ON TABLE household_letters IS 'Letters written together, sealed for everyone until opens_on';
+COMMENT ON TABLE letter_pages IS 'One page per member; never returned to others before the letter opens';
+
 -- ============================================================================
 -- 4. INDEXES
 -- ============================================================================
@@ -311,6 +372,14 @@ CREATE INDEX idx_intentions_active  ON intentions (id) WHERE is_active AND email
 CREATE INDEX idx_dream_steps_dream  ON dream_steps (dream_id, created_at);
 CREATE INDEX idx_dream_steps_user   ON dream_steps (user_id);
 CREATE INDEX idx_journal_user_date  ON journal_entries (user_id, entry_date DESC);
+
+-- hane halkı
+CREATE INDEX idx_household_members_household ON household_members (household_id);
+CREATE INDEX idx_dreams_household            ON dreams (household_id) WHERE household_id IS NOT NULL;
+CREATE INDEX idx_amens_user                  ON amens (user_id);
+CREATE INDEX idx_letters_household           ON household_letters (household_id);
+CREATE INDEX idx_letters_due                 ON household_letters (opens_on) WHERE notified_at IS NULL;
+CREATE INDEX idx_letter_pages_user           ON letter_pages (user_id);
 
 -- daily_inspirations
 CREATE INDEX idx_daily_inspirations_date           ON daily_inspirations (date DESC);
@@ -428,6 +497,79 @@ CREATE TRIGGER trg_dreams_set_reminders
   FOR EACH ROW
   EXECUTE FUNCTION fn_set_dream_reminders();
 
+-- ---------------------------------------------------------------------------
+-- 5.5 Haneden ayrılma: paylaşılan hayaller sahibine döner, hane sahipsiz kalmaz
+-- Çıkarılma, ayrılma ve hesap silme aynı yoldan geçer.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION fn_household_member_left()
+RETURNS TRIGGER AS $$
+DECLARE
+  heir uuid;
+BEGIN
+  UPDATE dreams SET household_id = NULL
+   WHERE user_id = OLD.user_id AND household_id = OLD.household_id;
+
+  SELECT user_id INTO heir
+    FROM household_members
+   WHERE household_id = OLD.household_id
+   ORDER BY joined_at, user_id
+   LIMIT 1;
+
+  IF heir IS NULL THEN
+    DELETE FROM households WHERE id = OLD.household_id;
+  ELSE
+    UPDATE households SET owner_id = heir
+     WHERE id = OLD.household_id AND (owner_id IS NULL OR owner_id = OLD.user_id);
+  END IF;
+  RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_household_member_left
+  AFTER DELETE ON household_members
+  FOR EACH ROW
+  EXECUTE FUNCTION fn_household_member_left();
+
+-- ---------------------------------------------------------------------------
+-- 5.6 Hane kurma ve katılma: tek işlemde, yarım kalamaz
+-- Hata metinleri API'de Türkçe mesaja çevrilir.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION create_household(p_user uuid, p_name text)
+RETURNS uuid AS $$
+DECLARE
+  new_id uuid;
+BEGIN
+  INSERT INTO households (name, owner_id) VALUES (p_name, p_user) RETURNING id INTO new_id;
+  INSERT INTO household_members (user_id, household_id) VALUES (p_user, new_id);
+  RETURN new_id;
+EXCEPTION WHEN unique_violation THEN
+  RAISE EXCEPTION 'already_member';
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE FUNCTION join_household(p_user uuid, p_code text, p_max int)
+RETURNS uuid AS $$
+DECLARE
+  target uuid;
+BEGIN
+  -- Satır kilidi: aynı anda gelen iki kişi sınırı aşamaz
+  SELECT id INTO target
+    FROM households
+   WHERE invite_code = p_code AND invite_expires_at > now()
+     FOR UPDATE;
+  IF target IS NULL THEN
+    RAISE EXCEPTION 'invite_invalid';
+  END IF;
+  IF (SELECT count(*) FROM household_members WHERE household_id = target) >= p_max THEN
+    RAISE EXCEPTION 'household_full';
+  END IF;
+  INSERT INTO household_members (user_id, household_id) VALUES (p_user, target);
+  RETURN target;
+EXCEPTION WHEN unique_violation THEN
+  RAISE EXCEPTION 'already_member';
+END;
+$$ LANGUAGE plpgsql;
+
 -- ============================================================================
 -- 6. ROW LEVEL SECURITY (RLS)
 -- ============================================================================
@@ -442,6 +584,13 @@ ALTER TABLE daily_inspirations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE intentions         ENABLE ROW LEVEL SECURITY;
 ALTER TABLE journal_entries    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE dream_steps        ENABLE ROW LEVEL SECURITY;
+-- Hane tablolarına bilerek politika yazılmaz: tarayıcı hiç okuyamaz, kimin neyi
+-- göreceğine (özellikle açılmamış mektup sayfalarına) yalnızca API karar verir.
+ALTER TABLE households         ENABLE ROW LEVEL SECURITY;
+ALTER TABLE household_members  ENABLE ROW LEVEL SECURITY;
+ALTER TABLE amens              ENABLE ROW LEVEL SECURITY;
+ALTER TABLE household_letters  ENABLE ROW LEVEL SECURITY;
+ALTER TABLE letter_pages       ENABLE ROW LEVEL SECURITY;
 
 -- ---------------------------------------------------------------------------
 -- 6.1 users policies
@@ -629,7 +778,8 @@ CREATE UNIQUE INDEX idx_subscriptions_payment_token
 -- ============================================================================
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE
   ON users, dreams, reminders, inspirations, subscriptions, daily_inspirations,
-     intentions, journal_entries, dream_steps
+     intentions, journal_entries, dream_steps, households, household_members, amens,
+     household_letters, letter_pages
   FROM anon, authenticated;
 
 -- Kullanıcı yalnızca zararsız profil alanlarını doğrudan güncelleyebilir
@@ -638,6 +788,12 @@ GRANT UPDATE (name, avatar_url, timezone) ON users TO authenticated;
 -- Sayaç fonksiyonu yalnızca backend tarafından çağrılır
 REVOKE EXECUTE ON FUNCTION increment_inspiration_used_count(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION increment_inspiration_used_count(uuid) TO service_role;
+
+-- Hane işlemlerini kimin adına yapılacağına API karar verir
+REVOKE EXECUTE ON FUNCTION create_household(uuid, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION create_household(uuid, text) TO service_role;
+REVOKE EXECUTE ON FUNCTION join_household(uuid, text, int) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION join_household(uuid, text, int) TO service_role;
 
 -- ============================================================================
 -- END OF SCHEMA

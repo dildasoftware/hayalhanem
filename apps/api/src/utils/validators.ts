@@ -277,6 +277,39 @@ export const CreateJournalEntrySchema = z.object({
 
 export const UpdateJournalEntrySchema = z.object({ content: journalContent });
 
+// ─── Hane halkı ───────────────────────────────────────────────────
+
+export const HouseholdNameSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, 'Hanenin adı en az 2 karakter olmalı')
+    .max(80, 'Hanenin adı en fazla 80 karakter olabilir'),
+});
+
+export const JoinHouseholdSchema = z.object({
+  code: z.string().trim().min(1, 'Davet kodu eksik').max(64),
+});
+
+export const ShareDreamSchema = z.object({ shared: z.boolean() });
+
+export const CreateLetterSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, 'Mektuba bir ad ver')
+    .max(120, 'Mektubun adı en fazla 120 karakter olabilir'),
+  opens_on: z.string().date('Geçerli bir tarih seç'),
+});
+
+export const LetterPageSchema = z.object({
+  content: z
+    .string()
+    .trim()
+    .min(1, 'Sayfan boş olamaz')
+    .max(5000, 'Sayfan en fazla 5000 karakter olabilir'),
+});
+
 export const DeleteAccountSchema = z.object({
   password: z.string().min(1, 'Şifreni gir').max(128),
 });

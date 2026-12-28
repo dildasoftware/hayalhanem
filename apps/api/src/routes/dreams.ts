@@ -385,7 +385,9 @@ router.get(
 
       const { data: dream, error } = await supabaseAdmin
         .from('dreams')
-        .select('*, steps:dream_steps(id, dream_id, title, done_at, created_at)')
+        .select(
+          '*, steps:dream_steps(id, dream_id, title, done_at, created_at), amens(created_at, users(name))',
+        )
         .eq('id', dreamId)
         .eq('user_id', userId) // RLS + sahiplik kontrolü
         .single();
@@ -398,6 +400,7 @@ router.get(
         return;
       }
 
+      const { amens, ...own } = dream;
       const { data: reminders } = await supabaseAdmin
         .from('reminders')
         .select('*')
@@ -407,7 +410,10 @@ router.get(
       res.status(200).json({
         success: true,
         data: {
-          ...withCounts(dream),
+          ...withCounts(own),
+          amens: (amens as { created_at: string; users: { name: string } }[])
+            .sort((a, b) => a.created_at.localeCompare(b.created_at))
+            .map((a) => a.users.name),
           steps: (dream.steps as DreamStep[]).sort((a, b) =>
             a.created_at.localeCompare(b.created_at),
           ),

@@ -33,7 +33,8 @@ export type TemplateName =
   | 'mail_fulfilled'
   | 'mail_weekly'
   | 'mail_renewal'
-  | 'mail_intentions';
+  | 'mail_intentions'
+  | 'mail_letter';
 
 const url = (pathname: string): string => new URL(pathname, env.APP_URL).toString();
 
@@ -207,6 +208,22 @@ export async function sendIntentionEmail(
     journalUrl: url('/gunluk'),
   });
   await deliver(user.email, 'Bugünkü niyetin seni bekliyor 🌙', html, idempotencyKey);
+}
+
+/** Hane halkının birlikte yazdığı mektubun günü geldi. */
+export async function sendLetterOpenedEmail(
+  user: EmailUser,
+  letter: { id: string; title: string; household: string },
+  idempotencyKey: string,
+): Promise<void> {
+  const html = renderTemplate('mail_letter', {
+    name: user.name,
+    email: user.email,
+    household: letter.household,
+    letterTitle: letter.title,
+    letterUrl: url(`/hane/mektup/${letter.id}`),
+  });
+  await deliver(user.email, 'Birlikte yazdığınız mektup açıldı 💌', html, idempotencyKey);
 }
 
 /** Haftalık Cuma özeti (cron'u henüz yok). */

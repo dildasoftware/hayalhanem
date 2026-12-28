@@ -28,6 +28,7 @@ import webhookRoutes from './routes/webhooks';
 import adminRoutes from './routes/admin';
 import intentionRoutes from './routes/intentions';
 import journalRoutes from './routes/journal';
+import householdRoutes from './routes/household';
 
 // ─── Cron Import'ları ─────────────────────────────────────────────────────────
 import { initReminderCron, stopReminderCron } from './services/cron/reminderCron';
@@ -35,6 +36,7 @@ import { initInspirationCron, stopInspirationCron } from './services/cron/inspir
 import { initRenewalCron, stopRenewalCron } from './services/cron/renewalCron';
 
 import { initIntentionCron, stopIntentionCron } from './services/cron/intentionCron';
+import { initLetterCron, stopLetterCron } from './services/cron/letterCron';
 
 // ─── Express Uygulaması ───────────────────────────────────────────────────────
 
@@ -112,6 +114,7 @@ app.use('/api/webhooks', webhookRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/intentions', intentionRoutes);
 app.use('/api/journal', journalRoutes);
+app.use('/api/household', householdRoutes);
 
 // ─── 404 Catch-All ───────────────────────────────────────────────────────────
 
@@ -159,6 +162,7 @@ const server = app.listen(PORT, () => {
     initInspirationCron();
     initRenewalCron();
     initIntentionCron();
+    initLetterCron();
     logger.info('✅ All cron jobs initialised');
   } catch (cronErr) {
     logger.error('Failed to initialise cron jobs', cronErr);
@@ -181,6 +185,7 @@ function gracefulShutdown(signal: string): void {
   stopInspirationCron();
   stopRenewalCron();
   stopIntentionCron();
+  stopLetterCron();
   logger.info('✅ Cron jobs stopped');
 
   server.close((err) => {

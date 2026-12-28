@@ -32,6 +32,8 @@ export interface Dream {
   /** Hayale giden adımların sayısı ve tamamlananları */
   steps_total: number;
   steps_done: number;
+  /** Paylaşıldığı hane; boşsa hayali yalnızca sahibi görür */
+  household_id: string | null;
   created_at: string;
 }
 

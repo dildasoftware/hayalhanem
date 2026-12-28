@@ -1,0 +1,95 @@
+/**
+ * @module services/cron/letterCron
+ * Açılış günü gelen ortak mektupları hane halkına haber verir. Her gün 09:00 İstanbul.
+ *
+ * Mektubun açılması bu işe bağlı değildir; tarih gelince API sayfaları kendiliğinden açar.
+ */
+
+import cron, { type ScheduledTask } from 'node-cron';
+import { env } from '../../config/env';
+import { supabaseAdmin } from '../../middleware/auth';
+import { calendarDate } from '../../utils/date';
+import { fetchAll } from '../../utils/http';
+import { logger } from '../../utils/logger';
+import { sendLetterOpenedEmail } from '../mail/mailService';
+
+let task: ScheduledTask | null = null;
+
+interface DueLetter {
+  id: string;
+  title: string;
+  opens_on: string;
+  households: {
+    name: string;
+    household_members: {
+      joined_at: string;
+      users: { id: string; email: string; name: string; email_reminders: boolean };
+    }[];
+  };
+  letter_pages: { id: string }[];
+}
+
+export async function processLetters(): Promise<void> {
+  try {
+    const letters = await fetchAll<DueLetter>((from, to) =>
+      supabaseAdmin
+        .from('household_letters')
+        .select(
+          `id, title, opens_on, letter_pages(id),
+           households(name, household_members(joined_at, users(id, email, name, email_reminders)))`,
+        )
+        .lte('opens_on', calendarDate(env.CRON_TIMEZONE))
+        .is('notified_at', null)
+        .order('id')
+        .range(from, to)
+        .returns<DueLetter[]>(),
+    );
+
+    for (const letter of letters) {
+      let failed = 0;
+      // Kimse yazmadıysa haber verilecek bir şey yok
+      const readers = letter.letter_pages.length
+        ? letter.households.household_members.filter(
+            (m) =>
+              m.users.email_reminders &&
+              letter.opens_on > calendarDate(env.CRON_TIMEZONE, new Date(m.joined_at)),
+          )
+        : [];
+      for (const { users: user } of readers) {
+        try {
+          await sendLetterOpenedEmail(
+            { email: user.email, name: user.name },
+            { id: letter.id, title: letter.title, household: letter.households.name },
+            // Biri başarısız olup yarın yeniden denenirse diğerlerine ikinci mail gitmesin
+            `letter-${letter.id}-${user.id}`,
+          );
+        } catch (err) {
+          failed++;
+          logger.error('Failed to send letter email', err);
+        }
+      }
+      if (failed) continue;
+      const { error } = await supabaseAdmin
+        .from('household_letters')
+        .update({ notified_at: new Date().toISOString() })
+        .eq('id', letter.id);
+      if (error) logger.error('Failed to mark letter as notified', error);
+    }
+    logger.info(`Letter cron completed: ${letters.length} letters`);
+  } catch (err) {
+    logger.error('Letter cron fatal error', err);
+  }
+}
+
+export function initLetterCron(): ScheduledTask {
+  task = cron.schedule('0 9 * * *', processLetters, {
+    scheduled: true,
+    timezone: env.CRON_TIMEZONE,
+  });
+  return task;
+}
+
+export function stopLetterCron(): void {
+  task?.stop();
+  task = null;
+}

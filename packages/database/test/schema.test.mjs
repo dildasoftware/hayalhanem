@@ -112,6 +112,53 @@ test('niyet zamanlaması tutarsız olamaz', async () => {
   );
 });
 
+test('hane: kurma, katılma, sınır ve süresi dolmuş davet', async () => {
+  const { rows } = await db.query(`SELECT create_household('${USER}', 'Hane') AS id`);
+  const hane = rows[0].id;
+  const join = (code, max = 8) =>
+    db.query(`SELECT join_household('${OTHER}', '${code}', ${max})`);
+  await assert.rejects(
+    db.query(`SELECT create_household('${USER}', 'İkinci')`),
+    /already_member/,
+  );
+  assert.equal((await db.query('SELECT 1 FROM households')).rows.length, 1);
+
+  await db.exec(
+    `UPDATE households SET invite_code = 'k', invite_expires_at = now() - interval '1 s'`,
+  );
+  await assert.rejects(join('k'), /invite_invalid/);
+  await db.exec(`UPDATE households SET invite_expires_at = now() + interval '1 day'`);
+  await assert.rejects(join('yanlis'), /invite_invalid/);
+  await assert.rejects(join('k', 1), /household_full/);
+  await join('k');
+  await assert.rejects(join('k'), /already_member/);
+
+  await db.exec(`UPDATE dreams SET household_id = '${hane}';
+    INSERT INTO amens (dream_id, user_id) SELECT id, '${OTHER}' FROM dreams WHERE user_id = '${USER}';
+    INSERT INTO household_letters (id, household_id, created_by, title, opens_on)
+      VALUES ('33333333-3333-3333-3333-333333333333', '${hane}', '${USER}', 'Bayram', '2027-03-09');
+    INSERT INTO letter_pages (letter_id, user_id, content) VALUES
+      ('33333333-3333-3333-3333-333333333333', '${USER}', 'a'),
+      ('33333333-3333-3333-3333-333333333333', '${OTHER}', 'b');`);
+});
+
+test('hane tabloları tarayıcıdan okunamaz; paylaşılan hayalin içeriği sızmaz', async () => {
+  for (const table of [
+    'households',
+    'household_members',
+    'amens',
+    'household_letters',
+    'letter_pages',
+  ])
+    assert.equal((await as(USER, `SELECT * FROM ${table}`)).rows.length, 0, table);
+  const { rows } = await as(OTHER, 'SELECT title FROM dreams');
+  assert.deepEqual(rows, [{ title: 'Onun' }]);
+  await assert.rejects(
+    as(OTHER, `SELECT join_household('${OTHER}', 'k', 8)`),
+    /permission denied/,
+  );
+});
+
 test('hesap silinince kişisel verinin tamamı silinir', async () => {
   await db.exec(`INSERT INTO journal_entries (user_id, entry_date, content)
     VALUES ('${USER}', '2027-01-01', 'gizli')`);
@@ -123,9 +170,21 @@ test('hesap silinince kişisel verinin tamamı silinir', async () => {
     'intentions',
     'journal_entries',
     'dream_steps',
+    'household_members',
+    'letter_pages',
   ]) {
     const col = table === 'users' ? 'id' : 'user_id';
     const { rows } = await db.query(`SELECT 1 FROM ${table} WHERE ${col} = '${USER}'`);
     assert.equal(rows.length, 0, table);
   }
+});
+
+test('sahibi gidince hane kalanlara geçer, son kişi ayrılınca silinir', async () => {
+  const { rows } = await db.query('SELECT owner_id FROM households');
+  assert.deepEqual(rows, [{ owner_id: OTHER }]);
+
+  await db.exec(`DELETE FROM household_members WHERE user_id = '${OTHER}'`);
+  assert.equal((await db.query('SELECT 1 FROM households')).rows.length, 0);
+  const { rows: dreams } = await db.query('SELECT household_id FROM dreams');
+  assert.deepEqual(dreams, [{ household_id: null }]);
 });

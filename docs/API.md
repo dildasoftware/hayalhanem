@@ -273,3 +273,24 @@ Platform istatistiklerini döner.
 |---|---|---|
 | POST | `/api/webhooks/iyzico/callback` | Tarayıcı dönüşü, `/abonelik?odeme=...` adresine yönlendirir |
 | POST | `/api/webhooks/iyzico` | Sunucu bildirimi, V3 imzası zorunlu |
+
+## Hane halkı
+
+Önizleme dışındaki uçlar giriş ister. Kurallar: herkes tek hanede olabilir, hanede en fazla 8 kişi, en fazla 5 bekleyen mektup.
+
+| Uç | Açıklama |
+|---|---|
+| `GET /api/household/invite/:code` | Girişsiz davet önizlemesi: hane adı, kuran kişi, kişi sayısı |
+| `GET /api/household` | Hanem: üyeler, paylaşılan hayaller, mektuplar. Hane yoksa `data: null` |
+| `POST /api/household` | Hane kurar: `{ "name": "Yıldız hanesi" }` |
+| `PATCH /api/household` | Adını değiştirir (haneyi kuran) |
+| `POST /api/household/invite` | 7 günlük yeni bağlantı, eskisi geçersiz olur (haneyi kuran) |
+| `DELETE /api/household/invite` | Bağlantıyı kapatır (haneyi kuran) |
+| `POST /api/household/join` | `{ "code": "..." }` ile katılır |
+| `DELETE /api/household/members/:userId` | Ayrılır ya da (haneyi kuran) birini çıkarır |
+| `PUT /api/household/dreams/:id/share` | `{ "shared": true }` kendi hayalini paylaşır |
+| `POST /api/household/dreams/:id/amen` | Paylaşılan hayale âmin der, tekrarı etkisizdir |
+| `POST /api/household/letters` | `{ "title": "...", "opens_on": "2027-03-09" }` ortak mektup başlatır |
+| `GET /api/household/letters/:id` | Mektup. Açılış gününe kadar `pages` yalnızca kendi sayfanı içerir |
+| `PUT` / `DELETE /api/household/letters/:id/page` | Kendi sayfanı yazar ya da siler |
+| `DELETE /api/household/letters/:id` | Başlatan kişi, başkası yazmadıysa kaldırır |
