@@ -28,6 +28,8 @@
 
 ---
 
+> **Canlı deneme:** [hayalhanem-sand.vercel.app](https://hayalhanem-sand.vercel.app). Şimdilik deneme sürümüdür; yazdıkların yalnızca kendi tarayıcında kalır.
+
 ## Ne işe yarar?
 
 Çoğumuz bir şey dileriz, sonra günlük telaşta unuturuz. HayalHanem o hayali saklar ve geri getirir:
