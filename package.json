@@ -2,7 +2,7 @@
   "name": "hayalhanem",
   "version": "1.0.0",
   "private": true,
-  "description": "HayalHanem — İslami içerikli hayal zaman kapsülü platformu",
+  "description": "Hayallerini yazıp gelecekteki kendine gönderdiğin manevi zaman kapsülü",
   "workspaces": [
     "apps/*",
     "packages/*"

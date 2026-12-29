@@ -93,6 +93,7 @@ npm run test         # API (Jest) + veritabanı şeması (node:test, PGlite)
 
 ## Değişmez Kurallar
 
+- Tanıtım kökteki `README.md` dosyasındadır, görselleri `docs/gorseller/` içinde. Yeni özellik eklenince ya da yayına çıkınca güncelle; olmayan özelliği var gibi yazma.
 - `supabaseAdmin` üzerinde asla oturum açma; `createAuthClient()` kullan (yoksa admin istemcisi kullanıcının kimliğine geçer).
 - "Bugün" için `calendarDate(env.CRON_TIMEZONE)` kullan, `toISOString()` değil.
 - `mailService` fonksiyonları başarısızlıkta hata fırlatır; "gönderildi" işareti ancak sonrasında yazılır.
