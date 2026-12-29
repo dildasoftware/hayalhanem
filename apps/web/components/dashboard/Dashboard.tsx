@@ -14,6 +14,7 @@ import { useLoad } from '../../hooks/useLoad';
 import { getDreams } from '../../lib/api';
 import { todayIstanbul } from '../../lib/date';
 import TodayIntentions from '../journal/TodayIntentions';
+import MoodInvite from '../mood/MoodInvite';
 import RamadanInvite from '../ramadan/RamadanInvite';
 import Button from '../ui/Button';
 import Notice from '../ui/Notice';
@@ -118,6 +119,7 @@ export default function Dashboard() {
         )}
 
         {sky.data && planted === 0 && <FirstSteps />}
+        <MoodInvite />
         <RamadanInvite />
         <TodayIntentions />
 

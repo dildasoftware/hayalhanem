@@ -89,6 +89,8 @@ Arka plandaki sahne video değil, tarayıcıda gerçek zamanlı çizilen bir 3B 
 | 🤲 **Niyet ve günlük** | Her gün, her cuma, ayda bir ya da kandillerde tekrarlanan niyetler; miladi ve hicri tarihli günlük |
 | 📖 **Kaynaklı ilham** | Yalnızca kaynağıyla karşılaştırılmış ayet, hadis ve dualar gösterilir. Yöntem: [docs/VERI.md](docs/VERI.md) |
 | ✍️ **Taslak koruması** | Sayfa kapansa da yarım kalan yazı aynı cihazda geri gelir |
+| 💛 **Bugün nasılsın?** | Hâlini seçersin; kaynağı belli bir ayet ya da dua ve bir yazma sorusu gelir. Seçimin kaydedilmez |
+| 🌊 **Göl kenarında iki dakika** | 3B gölün başında, suyun sesiyle yavaş nefes. Hesap gerekmez |
 | 🔔 **Telefon bildirimi** | Mektubun dönünce, niyetinin günü gelince telefonuna haber gelir |
 | 📱 **Telefonda uygulama gibi** | Ana ekrana eklenir, bağlantı kopunca ne yapacağını söyler |
 | ♿ **Erişilebilirlik** | WCAG 2.2 AA'ya göre axe ile otomatik tarama, klavye desteği, azaltılmış hareket |

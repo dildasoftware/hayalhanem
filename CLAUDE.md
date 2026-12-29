@@ -67,6 +67,7 @@ npm run test         # API (Jest) + veritabanı şeması (node:test, PGlite)
   - Üç aylar planı (`types/dayPlan.ts`, `day_plans`): yalnızca niyet edilen gün tutulur, "tuttun mu" sorulmaz ve sayılmaz. Oruç günü önerileri Diyanet ve sahih hadisle sınırlıdır; Recep'e özel fazilet yazılmaz. Önceki akşam `lanternCron` haber verir.
   - Bayram mektubu (`ramadan_letters`) bayram sabahına kadar sahibine bile dönmez.
   - Demo modunda sayfanın altından başka bir gün seçilebilir (`setPreviewDay`).
+- **"Bugün nasılsın?" (`types/moods.ts`, `/nasilsin`) ve nefes (`/nefes`):** Seçilen hâl kaydedilmez, adresin # kısmında kalır (KVKK, sağlık verisi). Sözler yalnızca denetlenmiş `seed.sql` kayıtlarından. "Çok zorlanıyorum" ayet değil destek yolu gösterir (112, Alo 183); bu bölüm kaldırılmaz ve numaralar yılda bir denetlenir. Nefeste tutma yoktur, iyileşme vaadi yazılmaz.
 - **Telefon bildirimi (`services/push.ts`, `lib/push.ts`):** Web Push, `VAPID_*` boşsa kapalı. `sendPush` hata fırlatmaz ve kayıt işlendikten sonra çağrılır (yeniden denemede çoğalmasın). Yeni hatırlatma eklenince mail gibi buna da eklenir.
 - **Cron İşleri (`Europe/Istanbul`):** Vercel'de `apps/web/vercel.json` (saatler UTC) `/api/cron/<iş>` adresini `CRON_SECRET` ile çağırır; ayrı sunucuda node-cron çalışır. Yeni iş ikisine de eklenir.
   - `lanternCron`: `30 20 * * *` (20:30, Ramazan'da, yalnızca ayarlardan açana)

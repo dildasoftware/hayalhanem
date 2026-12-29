@@ -17,6 +17,7 @@ const NIGHT_PAGES = [
   '/ilham',
   '/hane',
   '/ramazan',
+  '/nefes',
 ];
 const NIGHT_PREFIXES = ['/hayal/', '/hane/', '/davet/', '/m/'];
 

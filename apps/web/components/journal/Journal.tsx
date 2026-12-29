@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { toHijri, type JournalEntry } from '@hayalhanem/shared';
 import { errorMessage, useLoad } from '../../hooks/useLoad';
 import {
@@ -88,6 +89,13 @@ export default function Journal() {
               draftKey="gunluk"
               onSave={(content) => add(content)}
             />
+            <p className="mt-5 text-xl">
+              Nereden başlayacağını bilmiyorsan{' '}
+              <Link href="/nasilsin" className="bag">
+                nasıl olduğunu seç
+              </Link>
+              , sana bir soru soralım.
+            </p>
           </section>
 
           <section aria-labelledby="past-heading">

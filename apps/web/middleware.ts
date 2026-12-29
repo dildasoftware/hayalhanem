@@ -44,6 +44,7 @@ export const config = {
     '/hayal/:path*',
     '/hane/:path*',
     '/gunluk',
+    '/nasilsin',
     '/ramazan',
     '/ayarlar',
   ],
