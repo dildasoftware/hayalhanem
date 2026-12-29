@@ -34,9 +34,9 @@ export const PREP_WEEKS: PrepWeek[] = [
       text: 'Tek bir şey yeter. Aşağıdaki bayram mektubuna yazarsan bayram sabahı karşına çıkar.',
     },
     body: {
-      key: 'doktor',
-      title: 'Oruç sana uygun mu, doktoruna sor',
-      text: 'Süren bir hastalığın ya da düzenli ilacın varsa, hamileysen ya da emziriyorsan şimdi sor. İlaç saatini ve dozunu kendi başına değiştirme.',
+      key: 'yuruyus',
+      title: 'Kısa yürüyüşlere başla',
+      text: 'Haftada birkaç gün, konuşabileceğin bir tempoda. İftardan sonra da aynı yürüyüşü sürdürürsün.',
     },
     verse: {
       arabic:
@@ -51,7 +51,7 @@ export const PREP_WEEKS: PrepWeek[] = [
     heart: {
       key: 'kaza',
       title: 'Kalan oruçların varsa günlerini seç',
-      text: 'Geçen Ramazan’dan tutamadıkların için takvimine bak. Nasıl yapacağından emin değilsen Diyanet’in 190 hattına sorabilirsin.',
+      text: 'Geçen Ramazan’dan tutamadıklarını yukarıdaki planda işaretle. Nasıl yapacağından emin değilsen Diyanet’in 190 hattına sorabilirsin.',
     },
     body: {
       key: 'su',

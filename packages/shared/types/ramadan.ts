@@ -1,4 +1,5 @@
 import { addDays, daysBetween, HOLY_DAYS, toHijri } from './calendar';
+import type { DayPlan } from './dayPlan';
 import type { JournalEntry } from './journal';
 
 /**
@@ -106,4 +107,6 @@ export interface RamadanBook {
   letter: { written_at: string; content: string | null } | null;
   /** Tamamlanan hazırlık adımlarının anahtarları (ramadanPrep) */
   prep: string[];
+  /** Üç aylar planı: Ramazan'dan önceki günlere işaretlenenler */
+  plan: DayPlan[];
 }

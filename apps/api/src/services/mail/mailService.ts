@@ -44,6 +44,7 @@ export type TemplateName =
   | 'mail_letter'
   | 'mail_ramadan'
   | 'mail_prep'
+  | 'mail_plan'
   | 'mail_lantern'
   | 'mail_confirm'
   | 'mail_reset'
@@ -277,6 +278,21 @@ export async function sendResetEmail(user: EmailUser, path: string): Promise<voi
     resetUrl: url(path),
   });
   await deliver(user.email, 'HayalHanem: yeni şifre belirle', html);
+}
+
+/** Yarın için işaretlediği plan; bir önceki akşam. */
+export async function sendPlanEmail(
+  user: EmailUser,
+  plan: string,
+  idempotencyKey: string,
+): Promise<void> {
+  const html = renderTemplate('mail_plan', {
+    name: user.name,
+    email: user.email,
+    plan,
+    bookUrl: url('/ramazan'),
+  });
+  await deliver(user.email, `Yarın için planın: ${plan}`, html, idempotencyKey);
 }
 
 /** Ramazan'a hazırlığın haftalık adımları; yalnızca isteyenlere. */

@@ -1,28 +1,81 @@
 /**
  * @module services/cron/lanternCron
- * Ramazan akşamı hatırlatması; Ramazan'dan önceki altı haftada haftada bir hazırlık. Yalnızca ayarlardan isteyenlere ve o akşam henüz
+ * Ramazan akşamı hatırlatması; Ramazan'dan önceki altı haftada haftada bir hazırlık; üç aylar
+ * planında yarına işaretlenenler (planlayan herkese). İlk ikisi yalnızca ayarlardan isteyenlere ve o akşam henüz
  * yazmamış olanlara gider. Her gün 20:30 İstanbul.
  */
 
 import cron, { ScheduledTask } from 'node-cron';
 import {
+  addDays,
   isPrepWeekStart,
   lanternQuestion,
+  PLAN_KINDS,
+  planText,
   prepWeekOn,
   ramadanOn,
+  type PlanKind,
 } from '@hayalhanem/shared';
 import { env } from '../../config/env';
 import { supabaseAdmin } from '../../middleware/auth';
 import { calendarDate } from '../../utils/date';
 import { fetchAll } from '../../utils/http';
 import { logger } from '../../utils/logger';
-import { sendLanternEmail, sendPrepEmail } from '../mail/mailService';
+import { sendLanternEmail, sendPlanEmail, sendPrepEmail } from '../mail/mailService';
 import { sendPush } from '../push';
 
 let task: ScheduledTask | null = null;
 
+interface PlanRow {
+  user_id: string;
+  kind: PlanKind;
+  users: { email: string; name: string; email_reminders: boolean };
+}
+
+/** Yarın için plan yapanlara bu akşamdan haber verir; sahura kalkacak olan hazırlansın. */
+async function remindTomorrow(today: string): Promise<void> {
+  const tomorrow = addDays(today, 1);
+  try {
+    const rows = await fetchAll<PlanRow>((from, to) =>
+      supabaseAdmin
+        .from('day_plans')
+        .select('user_id, kind, users(email, name, email_reminders)')
+        .eq('plan_date', tomorrow)
+        .order('user_id')
+        .order('kind')
+        .range(from, to)
+        .returns<PlanRow[]>(),
+    );
+    const byUser = new Map<string, PlanRow[]>();
+    for (const row of rows)
+      byUser.set(row.user_id, [...(byUser.get(row.user_id) ?? []), row]);
+
+    for (const [userId, plans] of byUser) {
+      const kinds = plans.map((p) => p.kind);
+      const text = planText(PLAN_KINDS.filter((k) => kinds.includes(k)));
+      try {
+        const { users: user } = plans[0];
+        if (user.email_reminders)
+          await sendPlanEmail(user, text, `plan-${userId}-${tomorrow}`);
+        await sendPush(userId, {
+          title: 'Yarın için planın var',
+          body: text,
+          path: '/ramazan',
+          tag: `plan-${tomorrow}`,
+        });
+      } catch (err) {
+        logger.error('Failed to send plan reminder', err);
+      }
+    }
+    logger.info(`Plan reminders completed: ${byUser.size} people`);
+  } catch (err) {
+    logger.error('Plan reminders fatal error', err);
+  }
+}
+
 export async function processLanternReminders(now: Date = new Date()): Promise<void> {
   const today = calendarDate(env.CRON_TIMEZONE, now);
+  await remindTomorrow(today);
   const ramadan = ramadanOn(today);
   if (!ramadan) return;
   const { day } = ramadan;

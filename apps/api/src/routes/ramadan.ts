@@ -8,16 +8,22 @@
  * DELETE /letter        — bayram mektubunu sil
  * PUT    /prep/:step    — hazırlık adımını tamamla
  * DELETE /prep/:step    — geri al
+ * PUT    /plan          — üç aylar planında günleri işaretle ya da boşalt
  *
  * Kandiller günlük yazısıdır (`journal_entries.lantern`); silme ve düzeltme günlükten de olur.
  */
 
 import { Router } from 'express';
 import {
+  addDays,
+  canPlan,
   canWriteLantern,
+  isFast,
   isPrepStep,
+  RAMADAN_LEAD_DAYS,
   ramadanOn,
   type ApiResponse,
+  type DayPlan,
   type Ramadan,
   type RamadanBook,
 } from '@hayalhanem/shared';
@@ -26,6 +32,7 @@ import { authMiddleware, supabaseAdmin } from '../middleware/auth';
 import { calendarDate } from '../utils/date';
 import { asyncHandler, HttpError, parseBody } from '../utils/http';
 import {
+  DayPlanSchema,
   LanternSchema,
   RamadanDateSchema,
   RamadanLetterSchema,
@@ -53,7 +60,7 @@ router.get(
   asyncHandler(async (req, res) => {
     const { ramadan } = current();
     const userId = req.user!.id;
-    const [lanterns, letter, prep] = await Promise.all([
+    const [lanterns, letter, prep, plan] = await Promise.all([
       supabaseAdmin
         .from('journal_entries')
         .select('id, entry_date, content')
@@ -74,10 +81,19 @@ router.get(
         .select('step')
         .eq('user_id', userId)
         .eq('hijri_year', ramadan.hijriYear),
+      supabaseAdmin
+        .from('day_plans')
+        .select('date:plan_date, kind')
+        .eq('user_id', userId)
+        .gte('plan_date', addDays(ramadan.start, -RAMADAN_LEAD_DAYS))
+        .lt('plan_date', ramadan.start)
+        .order('plan_date')
+        .returns<DayPlan[]>(),
     ]);
     if (lanterns.error) throw lanterns.error;
     if (letter.error) throw letter.error;
     if (prep.error) throw prep.error;
+    if (plan.error) throw plan.error;
 
     const mine = letter.data[0];
     res.json({
@@ -88,6 +104,7 @@ router.get(
           ? { written_at: mine.written_at, content: mine.content ?? null }
           : null,
         prep: prep.data.map((p) => p.step),
+        plan: plan.data,
       },
     } satisfies ApiResponse<RamadanBook>);
   }),
@@ -180,6 +197,37 @@ router.delete(
       .eq('hijri_year', current().ramadan.hijriYear)
       .eq('step', prepStep(req.params.step));
     if (error) throw error;
+    res.json({ success: true } satisfies ApiResponse);
+  }),
+);
+
+router.put(
+  '/plan',
+  asyncHandler(async (req, res) => {
+    const { kind, dates, on } = parseBody(DayPlanSchema, req);
+    const { today, ramadan } = current();
+    if (!dates.every((d) => canPlan(ramadan, d, today)))
+      throw new HttpError(400, 'Bugünden Ramazan’a kadar olan günleri planlayabilirsin.');
+    const userId = req.user!.id;
+
+    // Bir gün hem nafile hem kaza olamaz
+    const replaced = on ? (isFast(kind) ? ['nafile', 'kaza'] : []) : [kind];
+    if (replaced.length) {
+      const { error } = await supabaseAdmin
+        .from('day_plans')
+        .delete()
+        .eq('user_id', userId)
+        .in('plan_date', dates)
+        .in('kind', replaced);
+      if (error) throw error;
+    }
+    if (on) {
+      const { error } = await supabaseAdmin.from('day_plans').upsert(
+        dates.map((plan_date) => ({ user_id: userId, plan_date, kind })),
+        { onConflict: 'user_id,plan_date,kind', ignoreDuplicates: true },
+      );
+      if (error) throw error;
+    }
     res.json({ success: true } satisfies ApiResponse);
   }),
 );

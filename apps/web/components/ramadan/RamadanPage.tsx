@@ -20,6 +20,7 @@ import EntryForm from '../journal/EntryForm';
 import Notice from '../ui/Notice';
 import World from '../world/World';
 import Evenings from './Evenings';
+import MonthsPlan from './MonthsPlan';
 import Preparation from './Preparation';
 import RamadanLetter from './RamadanLetter';
 
@@ -117,8 +118,7 @@ function Book({ today, ramadan }: { today: string; ramadan: Ramadan }) {
               <p>
                 {formatDate(start)} akşamından başlayarak her akşam bir cümle yazacak,
                 göle bir kandil bırakacaksın. Ay sonunda kandillerin suda böyle bir hilal
-                çizecek. O güne kadar gönlünü ve bedenini hazırlayacak küçük adımlar
-                aşağıda.
+                çizecek. O güne kadar Recep ve Şaban’ı aşağıdaki takvimle planla.
               </p>
             ) : stage === 'after' ? (
               <p>
@@ -172,6 +172,9 @@ function Book({ today, ramadan }: { today: string; ramadan: Ramadan }) {
             </>
           ) : (
             <>
+              {stage === 'before' && (
+                <MonthsPlan ramadan={ramadan} today={today} initial={data.plan} />
+              )}
               {stage === 'before' && (
                 <Preparation ramadan={ramadan} today={today} initial={data.prep} />
               )}

@@ -48,6 +48,7 @@ test('haftalık ve yenileme şablonları da eksiksiz dolar', async () => {
   );
   await mail.sendRenewalEmail(user, { plan: 'oak', end_date: '2027-01-01T00:00:00Z' });
   await mail.sendPrepEmail(user, PREP_WEEKS[0], 'k');
+  await mail.sendPlanEmail(user, 'Nafile oruç', 'k');
   for (const [payload] of send.mock.calls) expect(payload.html).not.toMatch(/\{\{/);
   expect(send.mock.calls[1][0].html).toContain('Meşe');
 });

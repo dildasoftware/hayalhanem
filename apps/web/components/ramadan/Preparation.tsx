@@ -99,7 +99,8 @@ export default function Preparation({
           sormaz; akşam cümleni yazar, kandilini bırakırsın.
         </p>
         <p>
-          Beden adımları genel bilgidir, tedavi önerisi değildir. Kaynaklar:{' '}
+          Beden adımları genel bilgidir. Düzenli ilaç kullanıyorsan, süren bir hastalığın
+          varsa ya da hamileysen orucu doktorunla konuş. Kaynaklar:{' '}
           <a
             className="bag"
             href="https://www.aa.com.tr/tr/ramazan-2026/saglik-bakanligi-ramazanda-saglikli-beslenme-onerileri-paylasti/3834541"

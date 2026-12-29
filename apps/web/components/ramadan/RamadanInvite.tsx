@@ -14,7 +14,7 @@ export default function RamadanInvite() {
     ramadan.stage === 'before'
       ? [
           `Ramazan’a ${daysBetween(today, ramadan.start)} gün var`,
-          `Bu haftanın hazırlığı: ${week!.title}. Gönlün için bir, bedenin için bir adım.`,
+          `Recep ve Şaban günlerini planla. Bu haftanın hazırlığı: ${week!.title}.`,
           'Ramazan’a hazırlan',
         ]
       : ramadan.stage === 'during'

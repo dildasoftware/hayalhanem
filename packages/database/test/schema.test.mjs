@@ -174,6 +174,7 @@ test('hane tabloları tarayıcıdan okunamaz; paylaşılan hayalin içeriği sı
     'letter_pages',
     'ramadan_letters',
     'ramadan_steps',
+    'day_plans',
     'gift_letters',
   ])
     await assert.rejects(as(USER, `SELECT * FROM ${table}`), /permission denied/, table);
@@ -203,6 +204,8 @@ test('hesap silinince kişisel verinin tamamı silinir', async () => {
     VALUES ('${USER}', 1448, '2027-03-09', 'gizli')`);
   await db.exec(`INSERT INTO ramadan_steps (user_id, hijri_year, step)
     VALUES ('${USER}', 1448, 'niyet')`);
+  await db.exec(`INSERT INTO day_plans (user_id, plan_date, kind)
+    VALUES ('${USER}', '2027-01-04', 'nafile')`);
   await db.exec(`INSERT INTO gift_letters (user_id, code, to_name, from_name, content, opens_on)
     VALUES ('${USER}', 'k', 'Annem', 'Ben', 'gizli', '2027-03-09')`);
   await db.exec(`DELETE FROM auth.users WHERE id = '${USER}'`);
@@ -217,6 +220,7 @@ test('hesap silinince kişisel verinin tamamı silinir', async () => {
     'letter_pages',
     'ramadan_letters',
     'ramadan_steps',
+    'day_plans',
     'gift_letters',
   ]) {
     const col = table === 'users' ? 'id' : 'user_id';

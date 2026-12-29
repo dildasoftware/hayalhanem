@@ -27,6 +27,7 @@ import type {
   UpdateIntentionInput,
   JournalEntry,
   RamadanBook,
+  PlanKind,
   CreateGiftInput,
   GiftLetter,
   GiftView,
@@ -280,6 +281,18 @@ export async function deleteRamadanLetter(): Promise<ApiResponse> {
 /** Ramazan'a hazırlık adımını işaretler ya da geri alır */
 export async function setPrepStep(step: string, done: boolean): Promise<ApiResponse> {
   return fetchApi(`/ramadan/prep/${step}`, { method: done ? 'PUT' : 'DELETE' });
+}
+
+/** Üç aylar planında günleri işaretler ya da boşaltır */
+export async function setDayPlan(
+  kind: PlanKind,
+  dates: string[],
+  on: boolean,
+): Promise<ApiResponse> {
+  return fetchApi('/ramadan/plan', {
+    method: 'PUT',
+    body: JSON.stringify({ kind, dates, on }),
+  });
 }
 
 // ─── Sevdiğine mektup ─────────────────────────────────────────────────────────

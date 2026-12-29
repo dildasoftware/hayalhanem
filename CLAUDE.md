@@ -64,6 +64,7 @@ npm run test         # API (Jest) + veritabanı şeması (node:test, PGlite)
   - Kural tek yerde: `packages/shared/types/ramadan.ts`. Tarihler Diyanet listesinden gelir; menüde Ramazan'dan 60 gün önce görünür, bayramdan 14 gün sonra kalkar.
   - Kandil bir günlük yazısıdır (`journal_entries.lantern`), akşam başına tektir. İbadeti saymaz; yazılmayan akşam eksik diye gösterilmez, göldeki hilalde boşluk bırakmaz.
   - Hazırlık (`types/ramadanPrep.ts`, `ramadan_steps`): altı hafta, haftada bir gönül bir beden adımı. Rakamlı hedef, aç kalma önerisi, puan ve "geride kaldın" eklenmez; beden adımının kaynağı sayfada yazar.
+  - Üç aylar planı (`types/dayPlan.ts`, `day_plans`): yalnızca niyet edilen gün tutulur, "tuttun mu" sorulmaz ve sayılmaz. Oruç günü önerileri Diyanet ve sahih hadisle sınırlıdır; Recep'e özel fazilet yazılmaz. Önceki akşam `lanternCron` haber verir.
   - Bayram mektubu (`ramadan_letters`) bayram sabahına kadar sahibine bile dönmez.
   - Demo modunda sayfanın altından başka bir gün seçilebilir (`setPreviewDay`).
 - **Telefon bildirimi (`services/push.ts`, `lib/push.ts`):** Web Push, `VAPID_*` boşsa kapalı. `sendPush` hata fırlatmaz ve kayıt işlendikten sonra çağrılır (yeniden denemede çoğalmasın). Yeni hatırlatma eklenince mail gibi buna da eklenir.

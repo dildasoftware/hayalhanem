@@ -5,6 +5,7 @@
  */
 
 import {
+  type DayPlan,
   computeStreak,
   isIntentionDue,
   MAX_STEPS,
@@ -32,6 +33,7 @@ interface DemoDb {
   household: DemoHousehold | null;
   ramadanLetter: DemoRamadanLetter | null;
   ramadanSteps: string[];
+  dayPlans: DayPlan[];
   gifts: GiftLetter[];
 }
 
@@ -91,6 +93,7 @@ function emptyDb(): DemoDb {
     household: null,
     ramadanLetter: null,
     ramadanSteps: [],
+    dayPlans: [],
     gifts: [],
   };
 }

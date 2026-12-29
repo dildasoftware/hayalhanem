@@ -6,6 +6,7 @@
  */
 
 import { z } from 'zod';
+import { PLAN_KINDS } from '@hayalhanem/shared';
 
 // ─── Dream Categories & Statuses ──────────────────────────────────
 
@@ -302,6 +303,12 @@ export const UpdateJournalEntrySchema = z.object({ content: journalContent });
 // ─── Ramazan ──────────────────────────────────────────────────────
 
 export const RamadanDateSchema = z.string().date('Geçerli bir tarih seç');
+
+export const DayPlanSchema = z.object({
+  kind: z.enum(PLAN_KINDS),
+  dates: z.array(RamadanDateSchema).min(1).max(60),
+  on: z.boolean(),
+});
 
 export const LanternSchema = z.object({
   content: z

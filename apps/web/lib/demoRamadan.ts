@@ -6,9 +6,12 @@
 
 import {
   addDays,
+  applyPlan,
   canWriteLantern,
   ramadanOn,
+  type DayPlan,
   type JournalEntry,
+  type PlanKind,
   type RamadanBook,
 } from '@hayalhanem/shared';
 import { isPreviewDay } from './date';
@@ -30,6 +33,7 @@ interface Db {
   journal: JournalEntry[];
   ramadanLetter: DemoRamadanLetter | null;
   ramadanSteps: string[];
+  dayPlans: DayPlan[];
 }
 
 export function demoRamadan(
@@ -37,7 +41,7 @@ export function demoRamadan(
   request: {
     method: string;
     path: string[];
-    body: { content?: string };
+    body: { content?: string; kind?: PlanKind; dates?: string[]; on?: boolean };
     today: string;
     now: string;
   },
@@ -74,6 +78,7 @@ export function demoRamadan(
         content: open ? letter.content : null,
       },
       prep: db.ramadanSteps,
+      plan: db.dayPlans,
     };
   }
 
@@ -89,6 +94,11 @@ export function demoRamadan(
   if (path[0] === 'prep') {
     db.ramadanSteps = db.ramadanSteps.filter((s) => s !== path[1]);
     if (method === 'PUT') db.ramadanSteps.push(path[1]);
+    return;
+  }
+
+  if (path[0] === 'plan') {
+    db.dayPlans = applyPlan(db.dayPlans, body.kind!, body.dates!, body.on!);
     return;
   }
 

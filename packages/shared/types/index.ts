@@ -61,4 +61,5 @@ export * from './growth';
 export * from './household';
 export * from './ramadan';
 export * from './ramadanPrep';
+export * from './dayPlan';
 export * from './gift';
