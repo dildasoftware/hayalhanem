@@ -1,8 +1,11 @@
 import {
   canWriteLantern,
   holyDayOn,
+  isPrepWeekStart,
   isRamadanSeason,
   lanternQuestion,
+  PREP_WEEKS,
+  prepWeekOn,
   ramadanOn,
 } from '@hayalhanem/shared';
 
@@ -45,4 +48,24 @@ test('Kadir Gecesi sorusu Kadir Gecesi akşamına denk gelir', () => {
   expect(holyDayOn('2027-03-05')!.name).toBe('Kadir Gecesi');
   expect(lanternQuestion(26)).toMatch(/Bu gece/);
   expect(lanternQuestion(29)).toMatch(/Son iftar/);
+});
+
+test('hazırlık: altı hafta, Ramazan başlayınca biter', () => {
+  const left = (d: string) => prepWeekOn(ramadanOn(d)!, d)?.left ?? null;
+  expect(left('2026-12-12')).toBe(6);
+  expect(left('2026-12-30')).toBe(6);
+  expect(left('2027-01-04')).toBe(5);
+  expect(left('2027-02-07')).toBe(1);
+  expect(left('2027-02-08')).toBeNull();
+  const keys = PREP_WEEKS.flatMap((w) => [w.heart.key, w.body.key]);
+  expect(new Set(keys).size).toBe(12);
+
+  // Haftalık hatırlatma her hafta için bir kez
+  const sent = [];
+  for (let i = 0; i < 90; i++) {
+    const d = new Date(Date.UTC(2026, 11, 1 + i)).toISOString().slice(0, 10);
+    const r = ramadanOn(d)!;
+    if (isPrepWeekStart(r, d)) sent.push(prepWeekOn(r, d)!.left);
+  }
+  expect(sent).toEqual([6, 5, 4, 3, 2, 1]);
 });

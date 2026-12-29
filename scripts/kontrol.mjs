@@ -113,7 +113,7 @@ if (missing.length === tables.length)
 else if (missing.length)
   bad(
     `Eksik tablolar: ${missing.join(', ')}`,
-    'Yalnızca push_subscriptions, gift_letters ya da ramadan_letters eksikse packages/database/migrations içinden onları ekleyen dosyaları sırayla çalıştır; başka eksik varsa schema.sql yarım kalmış.',
+    'Yalnızca ramadan_steps, push_subscriptions, gift_letters ya da ramadan_letters eksikse packages/database/migrations içinden onları ekleyen dosyaları sırayla çalıştır; başka eksik varsa schema.sql yarım kalmış.',
   );
 if (closed.length)
   bad(

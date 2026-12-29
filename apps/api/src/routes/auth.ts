@@ -399,6 +399,7 @@ router.get(
       amens,
       ramadanLetters,
       giftLetters,
+      ramadanSteps,
     ] = await Promise.all([
       fetchAll((from, to) =>
         supabaseAdmin.from('users').select('*').eq('id', userId).range(from, to),
@@ -420,6 +421,15 @@ router.get(
       owned('amens'),
       owned('ramadan_letters'),
       owned('gift_letters'),
+      fetchAll((from, to) =>
+        supabaseAdmin
+          .from('ramadan_steps')
+          .select('hijri_year, step, done_at')
+          .eq('user_id', userId)
+          .order('done_at')
+          .order('step')
+          .range(from, to),
+      ),
     ]);
 
     res.json({
@@ -438,6 +448,7 @@ router.get(
         amens,
         ramadan_letters: ramadanLetters,
         gift_letters: giftLetters,
+        ramadan_steps: ramadanSteps,
       },
     } satisfies ApiResponse);
   }),

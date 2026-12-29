@@ -72,8 +72,8 @@ Arka plandaki sahne video değil, tarayıcıda gerçek zamanlı çizilen bir 3B 
   <tr>
     <td valign="top">
       <img src="docs/gorseller/ramazan.webp" alt="Gölde hilal çizen Ramazan kandilleri"><br>
-      <b>🌙 Ramazan defteri</b><br>
-      Her akşam bir soru ve bir cümle, göle bir kandil. Kandiller ay boyunca suda bir hilal çizer. Kendine yazdığın mektup bayram sabahı açılır.
+      <b>🌙 Ramazan’a hazırlık ve Ramazan defteri</b><br>
+      Altı hafta boyunca gönlün ve bedenin için küçük adımlar. Sonra her akşam bir soru ve bir cümle, göle bir kandil. Kandiller ay boyunca suda bir hilal çizer. Kendine yazdığın mektup bayram sabahı açılır.
     </td>
     <td valign="top">
       <img src="docs/gorseller/ana-sayfa.webp" alt="Kış gündüzünde ana sayfa"><br>
@@ -272,6 +272,7 @@ API'nin iş kuralları ile veritabanı şeması otomatik testlerle denetlenir. �
 - [x] Tekrarlayan niyetler, günlük ve hicri takvim
 - [x] Hane halkı ve ortak mektup
 - [x] Ramazan defteri
+- [x] Altı haftalık Ramazan’a hazırlık
 - [x] Sevdiğine mühürlü mektup
 - [ ] Gerçek Supabase ve Resend hesaplarıyla yayın
 - [ ] İlk kullanıcılarla deneme

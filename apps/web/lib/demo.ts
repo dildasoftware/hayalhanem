@@ -31,6 +31,7 @@ interface DemoDb {
   journal: JournalEntry[];
   household: DemoHousehold | null;
   ramadanLetter: DemoRamadanLetter | null;
+  ramadanSteps: string[];
   gifts: GiftLetter[];
 }
 
@@ -89,6 +90,7 @@ function emptyDb(): DemoDb {
     journal: [],
     household: null,
     ramadanLetter: null,
+    ramadanSteps: [],
     gifts: [],
   };
 }

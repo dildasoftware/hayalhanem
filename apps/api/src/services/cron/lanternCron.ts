@@ -1,25 +1,33 @@
 /**
  * @module services/cron/lanternCron
- * Ramazan akşamı hatırlatması. Yalnızca ayarlardan isteyenlere ve o akşam henüz
+ * Ramazan akşamı hatırlatması; Ramazan'dan önceki altı haftada haftada bir hazırlık. Yalnızca ayarlardan isteyenlere ve o akşam henüz
  * yazmamış olanlara gider. Her gün 20:30 İstanbul.
  */
 
 import cron, { ScheduledTask } from 'node-cron';
-import { lanternQuestion, ramadanOn } from '@hayalhanem/shared';
+import {
+  isPrepWeekStart,
+  lanternQuestion,
+  prepWeekOn,
+  ramadanOn,
+} from '@hayalhanem/shared';
 import { env } from '../../config/env';
 import { supabaseAdmin } from '../../middleware/auth';
 import { calendarDate } from '../../utils/date';
 import { fetchAll } from '../../utils/http';
 import { logger } from '../../utils/logger';
-import { sendLanternEmail } from '../mail/mailService';
+import { sendLanternEmail, sendPrepEmail } from '../mail/mailService';
 import { sendPush } from '../push';
 
 let task: ScheduledTask | null = null;
 
 export async function processLanternReminders(now: Date = new Date()): Promise<void> {
   const today = calendarDate(env.CRON_TIMEZONE, now);
-  const day = ramadanOn(today)?.day;
-  if (!day) return;
+  const ramadan = ramadanOn(today);
+  if (!ramadan) return;
+  const { day } = ramadan;
+  const week = isPrepWeekStart(ramadan, today) ? prepWeekOn(ramadan, today) : null;
+  if (!day && !week) return;
 
   try {
     const [users, written] = await Promise.all([
@@ -47,6 +55,19 @@ export async function processLanternReminders(now: Date = new Date()): Promise<v
     for (const user of users) {
       if (done.has(user.id)) continue;
       try {
+        if (week) {
+          if (user.email_reminders)
+            await sendPrepEmail(user, week, `prep-${user.id}-${today}`);
+          await sendPush(user.id, {
+            title: `Ramazan’a ${week.left} hafta kaldı`,
+            body: `${week.heart.title}. ${week.body.title}.`,
+            path: '/ramazan',
+            tag: `hazirlik-${today}`,
+          });
+          sent++;
+          continue;
+        }
+        if (!day) continue;
         // Aynı gün ikinci kez çalışırsa anahtar sayesinde ikinci mail gitmez
         if (user.email_reminders)
           await sendLanternEmail(

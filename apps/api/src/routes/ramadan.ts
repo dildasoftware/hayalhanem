@@ -6,6 +6,8 @@
  * PUT    /lantern/:date — o akşamın cümlesi (varsa değiştirir)
  * PUT    /letter        — bayram mektubunu yaz ya da baştan yaz
  * DELETE /letter        — bayram mektubunu sil
+ * PUT    /prep/:step    — hazırlık adımını tamamla
+ * DELETE /prep/:step    — geri al
  *
  * Kandiller günlük yazısıdır (`journal_entries.lantern`); silme ve düzeltme günlükten de olur.
  */
@@ -13,6 +15,7 @@
 import { Router } from 'express';
 import {
   canWriteLantern,
+  isPrepStep,
   ramadanOn,
   type ApiResponse,
   type Ramadan,
@@ -50,7 +53,7 @@ router.get(
   asyncHandler(async (req, res) => {
     const { ramadan } = current();
     const userId = req.user!.id;
-    const [lanterns, letter] = await Promise.all([
+    const [lanterns, letter, prep] = await Promise.all([
       supabaseAdmin
         .from('journal_entries')
         .select('id, entry_date, content')
@@ -66,9 +69,15 @@ router.get(
         .eq('user_id', userId)
         .eq('hijri_year', ramadan.hijriYear)
         .returns<{ written_at: string; content?: string }[]>(),
+      supabaseAdmin
+        .from('ramadan_steps')
+        .select('step')
+        .eq('user_id', userId)
+        .eq('hijri_year', ramadan.hijriYear),
     ]);
     if (lanterns.error) throw lanterns.error;
     if (letter.error) throw letter.error;
+    if (prep.error) throw prep.error;
 
     const mine = letter.data[0];
     res.json({
@@ -78,6 +87,7 @@ router.get(
         letter: mine
           ? { written_at: mine.written_at, content: mine.content ?? null }
           : null,
+        prep: prep.data.map((p) => p.step),
       },
     } satisfies ApiResponse<RamadanBook>);
   }),
@@ -136,6 +146,41 @@ router.delete(
       .eq('hijri_year', beforeBayram().hijriYear);
     if (error) throw error;
     res.json({ success: true, message: 'Mektubun silindi.' } satisfies ApiResponse);
+  }),
+);
+
+function prepStep(key: string): string {
+  if (!isPrepStep(key)) throw new HttpError(404, 'Böyle bir hazırlık adımı yok.');
+  return key;
+}
+
+router.put(
+  '/prep/:step',
+  asyncHandler(async (req, res) => {
+    const { error } = await supabaseAdmin.from('ramadan_steps').upsert(
+      {
+        user_id: req.user!.id,
+        hijri_year: current().ramadan.hijriYear,
+        step: prepStep(req.params.step),
+      },
+      { onConflict: 'user_id,hijri_year,step', ignoreDuplicates: true },
+    );
+    if (error) throw error;
+    res.json({ success: true } satisfies ApiResponse);
+  }),
+);
+
+router.delete(
+  '/prep/:step',
+  asyncHandler(async (req, res) => {
+    const { error } = await supabaseAdmin
+      .from('ramadan_steps')
+      .delete()
+      .eq('user_id', req.user!.id)
+      .eq('hijri_year', current().ramadan.hijriYear)
+      .eq('step', prepStep(req.params.step));
+    if (error) throw error;
+    res.json({ success: true } satisfies ApiResponse);
   }),
 );
 

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { daysBetween, lanternQuestion } from '@hayalhanem/shared';
+import { daysBetween, lanternQuestion, prepWeekOn } from '@hayalhanem/shared';
 import { useRamadanSeason } from '../../hooks/useRamadan';
 
 /** Panelde Ramazan defterine açılan kapı; mevsimi değilse görünmez. */
@@ -9,12 +9,13 @@ export default function RamadanInvite() {
   const season = useRamadanSeason();
   if (!season) return null;
   const { today, ramadan } = season;
+  const week = prepWeekOn(ramadan, today);
   const [title, text, action] =
     ramadan.stage === 'before'
       ? [
           `Ramazan’a ${daysBetween(today, ramadan.start)} gün var`,
-          'Bayram sabahındaki sana şimdiden bir mektup yazabilirsin.',
-          'Ramazan defterini aç',
+          `Bu haftanın hazırlığı: ${week!.title}. Gönlün için bir, bedenin için bir adım.`,
+          'Ramazan’a hazırlan',
         ]
       : ramadan.stage === 'during'
         ? [

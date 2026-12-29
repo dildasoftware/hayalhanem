@@ -1,3 +1,4 @@
+import { PREP_WEEKS } from '@hayalhanem/shared';
 const send = jest.fn();
 jest.mock('resend', () => ({ Resend: jest.fn(() => ({ emails: { send } })) }));
 
@@ -46,6 +47,7 @@ test('haftalık ve yenileme şablonları da eksiksiz dolar', async () => {
     { total: 1, fulfilled: 0, ongoing: 1, waiting: 0 },
   );
   await mail.sendRenewalEmail(user, { plan: 'oak', end_date: '2027-01-01T00:00:00Z' });
+  await mail.sendPrepEmail(user, PREP_WEEKS[0], 'k');
   for (const [payload] of send.mock.calls) expect(payload.html).not.toMatch(/\{\{/);
   expect(send.mock.calls[1][0].html).toContain('Meşe');
 });

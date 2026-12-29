@@ -104,4 +104,6 @@ export interface RamadanBook {
   lanterns: Pick<JournalEntry, 'id' | 'entry_date' | 'content'>[];
   /** Bayram mektubu. İçeriği bayram sabahına kadar sahibine bile dönmez. */
   letter: { written_at: string; content: string | null } | null;
+  /** Tamamlanan hazırlık adımlarının anahtarları (ramadanPrep) */
+  prep: string[];
 }

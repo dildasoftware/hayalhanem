@@ -20,6 +20,7 @@ import EntryForm from '../journal/EntryForm';
 import Notice from '../ui/Notice';
 import World from '../world/World';
 import Evenings from './Evenings';
+import Preparation from './Preparation';
 import RamadanLetter from './RamadanLetter';
 
 /** Ramazan defteri: göldeki kandiller, bu akşamın sorusu, bayram mektubu. */
@@ -116,7 +117,8 @@ function Book({ today, ramadan }: { today: string; ramadan: Ramadan }) {
               <p>
                 {formatDate(start)} akşamından başlayarak her akşam bir cümle yazacak,
                 göle bir kandil bırakacaksın. Ay sonunda kandillerin suda böyle bir hilal
-                çizecek.
+                çizecek. O güne kadar gönlünü ve bedenini hazırlayacak küçük adımlar
+                aşağıda.
               </p>
             ) : stage === 'after' ? (
               <p>
@@ -170,6 +172,9 @@ function Book({ today, ramadan }: { today: string; ramadan: Ramadan }) {
             </>
           ) : (
             <>
+              {stage === 'before' && (
+                <Preparation ramadan={ramadan} today={today} initial={data.prep} />
+              )}
               {stage === 'during' && (
                 <Evenings
                   ramadan={ramadan}
@@ -199,6 +204,7 @@ function Preview({
 }) {
   const days = [
     { label: 'Bugün', day: null },
+    { label: '3 hafta kala', day: addDays(ramadan.start, -21) },
     { label: '1. akşam', day: ramadan.start },
     { label: '14. akşam', day: addDays(ramadan.start, 13) },
     { label: 'Son akşam', day: addDays(ramadan.bayram, -1) },

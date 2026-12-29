@@ -12,7 +12,7 @@
 import { Resend } from 'resend';
 import fs from 'fs';
 import path from 'path';
-import { PLAN_PRICING } from '@hayalhanem/shared';
+import { PLAN_PRICING, type PrepWeek } from '@hayalhanem/shared';
 import { env } from '../../config/env';
 import { logger } from '../../utils/logger';
 import { formatDateTr, formatDurationTr } from '../../utils/date';
@@ -43,6 +43,7 @@ export type TemplateName =
   | 'mail_intentions'
   | 'mail_letter'
   | 'mail_ramadan'
+  | 'mail_prep'
   | 'mail_lantern'
   | 'mail_confirm'
   | 'mail_reset'
@@ -276,6 +277,32 @@ export async function sendResetEmail(user: EmailUser, path: string): Promise<voi
     resetUrl: url(path),
   });
   await deliver(user.email, 'HayalHanem: yeni şifre belirle', html);
+}
+
+/** Ramazan'a hazırlığın haftalık adımları; yalnızca isteyenlere. */
+export async function sendPrepEmail(
+  user: EmailUser,
+  week: PrepWeek,
+  idempotencyKey: string,
+): Promise<void> {
+  const html = renderTemplate('mail_prep', {
+    name: user.name,
+    email: user.email,
+    left: String(week.left),
+    heartTitle: week.heart.title,
+    heartText: week.heart.text,
+    bodyTitle: week.body.title,
+    bodyText: week.body.text,
+    verse: week.verse.text,
+    verseSource: week.verse.source,
+    bookUrl: url('/ramazan'),
+  });
+  await deliver(
+    user.email,
+    `Ramazan’a ${week.left} hafta kaldı: ${week.title}`,
+    html,
+    idempotencyKey,
+  );
 }
 
 /** Ramazan akşamı hatırlatması; yalnızca isteyenlere. */

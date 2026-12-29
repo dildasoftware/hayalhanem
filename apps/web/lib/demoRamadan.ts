@@ -29,6 +29,7 @@ const SAMPLES = [
 interface Db {
   journal: JournalEntry[];
   ramadanLetter: DemoRamadanLetter | null;
+  ramadanSteps: string[];
 }
 
 export function demoRamadan(
@@ -72,6 +73,7 @@ export function demoRamadan(
         written_at: letter.written_at,
         content: open ? letter.content : null,
       },
+      prep: db.ramadanSteps,
     };
   }
 
@@ -81,6 +83,12 @@ export function demoRamadan(
     const old = db.journal.find((e) => e.lantern && e.entry_date === path[1]);
     if (old) Object.assign(old, { content: body.content, updated_at: now });
     else db.journal.push(newEntry(path[1], body.content!));
+    return;
+  }
+
+  if (path[0] === 'prep') {
+    db.ramadanSteps = db.ramadanSteps.filter((s) => s !== path[1]);
+    if (method === 'PUT') db.ramadanSteps.push(path[1]);
     return;
   }
 

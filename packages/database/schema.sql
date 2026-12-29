@@ -356,6 +356,17 @@ CREATE TABLE ramadan_letters (
 
 COMMENT ON TABLE ramadan_letters IS 'A letter to oneself, sealed until the morning of Eid';
 
+-- Ramazan'a hazırlıkta tamamlanan adımlar
+CREATE TABLE ramadan_steps (
+  user_id     uuid        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  hijri_year  int         NOT NULL,
+  step        text        NOT NULL,
+  done_at     timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, hijri_year, step)
+);
+
+COMMENT ON TABLE ramadan_steps IS 'Finished steps of the six-week preparation for Ramadan';
+
 -- ---------------------------------------------------------------------------
 -- 3.12 gift_letters — bağlantıyla gönderilen, günü gelince hesapsız açılan mektup
 -- ---------------------------------------------------------------------------
@@ -650,6 +661,7 @@ ALTER TABLE amens              ENABLE ROW LEVEL SECURITY;
 ALTER TABLE household_letters  ENABLE ROW LEVEL SECURITY;
 ALTER TABLE letter_pages       ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ramadan_letters    ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ramadan_steps      ENABLE ROW LEVEL SECURITY;
 ALTER TABLE gift_letters       ENABLE ROW LEVEL SECURITY;
 ALTER TABLE push_subscriptions ENABLE ROW LEVEL SECURITY;
 
@@ -844,7 +856,8 @@ REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO service_role;
 
 -- Okuma: hangi satırları göreceğini RLS politikaları belirler. Hane tabloları yok; onları ve
--- günü gelmemiş mektupları saklayan ramadan_letters ile gift_letters'ı, bir de bildirim adreslerini yalnızca API okur.
+-- günü gelmemiş mektupları saklayan ramadan_letters ile gift_letters'ı, ramadan_steps'i ve
+-- bildirim adreslerini yalnızca API okur.
 GRANT SELECT
   ON users, dreams, reminders, inspirations, subscriptions, daily_inspirations,
      intentions, journal_entries, dream_steps

@@ -142,10 +142,10 @@ export default function Settings() {
                 onChange={(e) => setEvenings(e.target.checked)}
               />
               <span>
-                Ramazan akşamları kandilimi hatırlat
+                Ramazan’ı hatırlat
                 <span className="block text-murekkep/80">
-                  Akşam bir e-posta, açıksa bir de bildirim. O akşam zaten yazdıysan
-                  gelmez.
+                  Ramazan’a kadar haftada bir hazırlık adımların, Ramazan’da her akşam
+                  kandilin. O akşam yazdıysan gelmez.
                 </span>
               </span>
             </label>

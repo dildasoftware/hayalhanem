@@ -46,7 +46,10 @@ const API_BASE = process.env.NEXT_PUBLIC_API_URL || '/api';
  * @param endpoint - API endpoint'i (API_BASE'e göreceli)
  * @param options  - Fetch seçenekleri
  */
-export async function fetchApi<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+export async function fetchApi<T>(
+  endpoint: string,
+  options: RequestInit = {},
+): Promise<T> {
   if (isDemoMode) return demoApi(endpoint, options) as Promise<T>;
 
   const {
@@ -272,6 +275,11 @@ export async function saveRamadanLetter(content: string): Promise<ApiResponse> {
 
 export async function deleteRamadanLetter(): Promise<ApiResponse> {
   return fetchApi('/ramadan/letter', { method: 'DELETE' });
+}
+
+/** Ramazan'a hazırlık adımını işaretler ya da geri alır */
+export async function setPrepStep(step: string, done: boolean): Promise<ApiResponse> {
+  return fetchApi(`/ramadan/prep/${step}`, { method: done ? 'PUT' : 'DELETE' });
 }
 
 // ─── Sevdiğine mektup ─────────────────────────────────────────────────────────
