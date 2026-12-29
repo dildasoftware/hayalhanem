@@ -179,14 +179,6 @@ export default function MonthsPlan({
                     }
                     disabled={!canPlan(ramadan, date, today)}
                     aria-pressed={kinds.includes(kind)}
-                    aria-label={[
-                      longDay(date),
-                      toHijri(date).label,
-                      holy?.name,
-                      ...kinds.map((k) => PLAN_LABELS[k]),
-                    ]
-                      .filter(Boolean)
-                      .join(', ')}
                     onClick={() => change([date], !kinds.includes(kind))}
                     className={`flex min-h-[4.5rem] flex-col items-center rounded-md px-0.5 pb-1 pt-1.5 leading-none transition-colors disabled:opacity-35 ${
                       fast === 'nafile'
@@ -196,9 +188,18 @@ export default function MonthsPlan({
                           : 'bg-kagit enabled:hover:bg-safran-acik'
                     } ${date === today ? 'ring-2 ring-murekkep' : ''} ${holy ? 'outline outline-2 -outline-offset-4 outline-lapis' : ''}`}
                   >
-                    <span className="font-display text-2xl">{toHijri(date).day}</span>
+                    <span className="font-display text-2xl">{toHijri(date).day}</span>{' '}
                     <span className="mt-0.5 text-sm">
                       {day(date, { day: 'numeric', month: 'short' })}
+                    </span>
+                    <span className="sr-only">
+                      {[
+                        `${day(date, { weekday: 'long' })}, ${HIJRI_MONTHS[month - 1]}`,
+                        holy?.name,
+                        ...kinds.map((k) => PLAN_LABELS[k]),
+                      ]
+                        .filter(Boolean)
+                        .join(', ')}
                     </span>
                     <span className="mt-1 flex gap-0.5">
                       {others.map((k) => (
