@@ -25,8 +25,9 @@ export default function KvkkPage() {
       </p>
       <h2>Aktarım</h2>
       <p>
-        Veriler altyapı sağlayıcılarına (Supabase, Resend) aktarılır; sunucular yurt
-        dışında olabilir. [Yurt dışı aktarım dayanağı netleştirilecek.]
+        Veriler altyapı sağlayıcılarına (Vercel, Supabase, Resend ve bildirimi açarsan
+        tarayıcının bildirim servisi) aktarılır; sunucular yurt dışında olabilir. [Yurt
+        dışı aktarım dayanağı netleştirilecek.]
       </p>
       <h2>Saklama süresi</h2>
       <p>Verilerin hesabın açık olduğu sürece saklanır, hesabını sildiğinde silinir.</p>

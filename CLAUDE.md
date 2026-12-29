@@ -1,6 +1,6 @@
 # HayalHanem — CLAUDE.md
 
-**HayalHanem** ("Hayallerini Gökyüzüne Bırak"): Türkçe, İslami içerikli hayal/dua zaman kapsülü SaaS platformu. Kullanıcılar hayallerini yazıp mühürler, belirlenen aralıklarda (1/3/6/12 ay) e-posta hatırlatması alır ve günlük ayet/hadis/dua ilhamı görür.
+**HayalHanem** ("Hayallerini Gökyüzüne Bırak"): Türkçe, İslami içerikli hayal/dua zaman kapsülü SaaS platformu. Kullanıcılar hayallerini yazıp mühürler, belirlenen aralıklarda (1 hafta, 1/3/6/12 ay) e-posta ve telefon bildirimiyle hatırlatma alır ve günlük ayet/hadis/dua ilhamı görür.
 
 ## Monorepo Yapısı (npm workspaces)
 
@@ -45,7 +45,7 @@ npm run test         # API (Jest) + veritabanı şeması (node:test, PGlite)
   - Fonksiyonlar: `fn_calculate_remind_at`, `increment_inspiration_used_count`, `create_household`, `join_household`
   - Tüm tablolarda RLS açık. `subscriptions.iyzico_payment_token` üzerinde unique index var (webhook idempotency).
 - **Planlar (`packages/shared/types/user.ts`):**
-  - `free` (Tohum): max 3 hayal, 3 aktif niyet, `[1]` ay
+  - `free` (Tohum): max 3 hayal, 3 aktif niyet, `[0, 1]` ay (0 = bir hafta). **Satış kapalıyken** `limitsFor` herkese `flower` sınırlarını verir; sınırı hep oradan oku
   - `flower` (Çiçek): sınırsız, `[1,3,6,12]` ay, ₺79/ay · ₺699/yıl
   - `oak` (Meşe): sınırsız, `[1,3,6,12]` ay, AI analiz + planı 3 kişiyle paylaşma (henüz uygulanmadı; hane halkından ayrıdır), ₺149/ay · ₺1299/yıl
 - **Hane halkı** (`routes/household.ts`, `components/household/`, `/hane`, `/davet/<kod>`):
@@ -65,6 +65,7 @@ npm run test         # API (Jest) + veritabanı şeması (node:test, PGlite)
   - Kandil bir günlük yazısıdır (`journal_entries.lantern`), akşam başına tektir. İbadeti saymaz; yazılmayan akşam eksik diye gösterilmez, göldeki hilalde boşluk bırakmaz.
   - Bayram mektubu (`ramadan_letters`) bayram sabahına kadar sahibine bile dönmez.
   - Demo modunda sayfanın altından başka bir gün seçilebilir (`setPreviewDay`).
+- **Telefon bildirimi (`services/push.ts`, `lib/push.ts`):** Web Push, `VAPID_*` boşsa kapalı. `sendPush` hata fırlatmaz ve kayıt işlendikten sonra çağrılır (yeniden denemede çoğalmasın). Yeni hatırlatma eklenince mail gibi buna da eklenir.
 - **Cron İşleri (`Europe/Istanbul`):** Vercel'de `apps/web/vercel.json` (saatler UTC) `/api/cron/<iş>` adresini `CRON_SECRET` ile çağırır; ayrı sunucuda node-cron çalışır. Yeni iş ikisine de eklenir.
   - `lanternCron`: `30 20 * * *` (20:30, Ramazan'da, yalnızca ayarlardan açana)
   - `letterCron`: `0 9 * * *` (09:00, günü gelen ortak mektuplar, bayram mektupları ve sevdiğine yazılanlar)

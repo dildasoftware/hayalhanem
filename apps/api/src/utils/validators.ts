@@ -50,6 +50,7 @@ const billingCycleEnum = z.enum(['monthly', 'yearly']);
 
 /**
  * Schema for creating a new dream.
+ * Süreler ay olarak, 0 = bir hafta.
  * `remind_intervals` defaults to [1] (1-month reminder) if omitted.
  */
 export const CreateDreamSchema = z.object({
@@ -65,7 +66,7 @@ export const CreateDreamSchema = z.object({
     .trim(),
   category: dreamCategoryEnum,
   remind_intervals: z
-    .array(z.number().int().positive().max(120))
+    .array(z.number().int().min(0).max(120))
     .min(1)
     .max(12)
     .optional()

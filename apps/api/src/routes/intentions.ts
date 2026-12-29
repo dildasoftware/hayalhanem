@@ -13,7 +13,7 @@ import {
   addDays,
   computeStreak,
   isIntentionDue,
-  PLAN_LIMITS,
+  limitsFor,
   STREAK_WINDOW_DAYS,
   type ApiResponse,
   type Intention,
@@ -45,7 +45,7 @@ async function assertActiveLimit(userId: string): Promise<void> {
   if (user.error) throw user.error;
   if (active.error) throw active.error;
 
-  const max = PLAN_LIMITS[user.data.plan as PlanType].maxIntentions;
+  const max = limitsFor(user.data.plan as PlanType, env.PAYMENTS_ENABLED).maxIntentions;
   if ((active.count ?? 0) >= max) {
     throw new HttpError(403, `Planında aynı anda en fazla ${max} aktif niyet olabilir.`);
   }

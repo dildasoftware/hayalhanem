@@ -111,6 +111,16 @@ test('adımlar yalnızca sahibine görünür, tarayıcıdan yazılamaz', async (
   );
 });
 
+test('0 aylık süre bir hafta sayılır, diğerleri ay', async () => {
+  const { rows } = await db.query(
+    `SELECT fn_calculate_remind_at('2027-01-01T00:00:00Z', '[0, 1]') AS t`,
+  );
+  assert.deepEqual(
+    rows[0].t.map((d) => d.toISOString().slice(0, 10)),
+    ['2027-01-08', '2027-02-01'],
+  );
+});
+
 test('niyet zamanlaması tutarsız olamaz', async () => {
   const insert = (cols, vals) =>
     db.query(

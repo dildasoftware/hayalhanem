@@ -46,7 +46,7 @@ const API_BASE = process.env.NEXT_PUBLIC_API_URL || '/api';
  * @param endpoint - API endpoint'i (API_BASE'e göreceli)
  * @param options  - Fetch seçenekleri
  */
-async function fetchApi<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+export async function fetchApi<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   if (isDemoMode) return demoApi(endpoint, options) as Promise<T>;
 
   const {

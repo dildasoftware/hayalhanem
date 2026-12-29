@@ -28,7 +28,8 @@ export default function HowItWorksPage() {
       </p>
       <h2>Zamanı gelince sana dönsün</h2>
       <p>
-        Seçtiğin ayda bir e-posta alırsın. Hayalinin gerçekleştiğini, yolda olduğunu ya da
+        Bir hafta, birkaç ay ya da bir yıl seç. Günü gelince haber alırsın: e-postayla ve
+        istersen telefonuna bildirimle. Hayalinin gerçekleştiğini, yolda olduğunu ya da
         henüz zamanı olmadığını işaretler, dilersen kendine bir not bırakırsın.
       </p>
       <h2>Sevdiğine mektup gönder</h2>

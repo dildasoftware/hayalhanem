@@ -17,6 +17,7 @@ import {
   sendLetterOpenedEmail,
   sendRamadanLetterEmail,
 } from '../mail/mailService';
+import { sendPush } from '../push';
 
 let task: ScheduledTask | null = null;
 
@@ -56,18 +57,24 @@ export async function processLetters(): Promise<void> {
       const readers = letter.letter_pages.length
         ? letter.households.household_members.filter(
             (m) =>
-              m.users.email_reminders &&
               letter.opens_on > calendarDate(env.CRON_TIMEZONE, new Date(m.joined_at)),
           )
         : [];
       for (const { users: user } of readers) {
         try {
-          await sendLetterOpenedEmail(
-            { email: user.email, name: user.name },
-            { id: letter.id, title: letter.title, household: letter.households.name },
-            // Biri başarısız olup yarın yeniden denenirse diğerlerine ikinci mail gitmesin
-            `letter-${letter.id}-${user.id}`,
-          );
+          if (user.email_reminders)
+            await sendLetterOpenedEmail(
+              { email: user.email, name: user.name },
+              { id: letter.id, title: letter.title, household: letter.households.name },
+              // Biri başarısız olup yarın yeniden denenirse diğerlerine ikinci mail gitmesin
+              `letter-${letter.id}-${user.id}`,
+            );
+          await sendPush(user.id, {
+            title: 'Hane mektubunuz açıldı',
+            body: `${letter.households.name}: ${letter.title}`,
+            path: '/hane',
+            tag: `hane-${letter.id}`,
+          });
         } catch (err) {
           failed++;
           logger.error('Failed to send letter email', err);
@@ -88,7 +95,7 @@ export async function processLetters(): Promise<void> {
 
 interface DueRamadanLetter {
   id: string;
-  users: { email: string; name: string; email_reminders: boolean };
+  users: { id: string; email: string; name: string; email_reminders: boolean };
 }
 
 export async function processRamadanLetters(): Promise<void> {
@@ -96,7 +103,7 @@ export async function processRamadanLetters(): Promise<void> {
     const letters = await fetchAll<DueRamadanLetter>((from, to) =>
       supabaseAdmin
         .from('ramadan_letters')
-        .select('id, users(email, name, email_reminders)')
+        .select('id, users(id, email, name, email_reminders)')
         .lte('opens_on', calendarDate(env.CRON_TIMEZONE))
         .is('notified_at', null)
         .order('id')
@@ -111,6 +118,12 @@ export async function processRamadanLetters(): Promise<void> {
           .update({ notified_at: new Date().toISOString() })
           .eq('id', id);
         if (error) throw error;
+        await sendPush(user.id, {
+          title: 'Bayramın mübarek olsun',
+          body: 'Ramazan’da kendine yazdığın mektup açıldı.',
+          path: '/ramazan',
+          tag: `ramazan-${id}`,
+        });
       } catch (err) {
         logger.error('Failed to send Ramadan letter email', err);
       }
@@ -126,7 +139,7 @@ interface DueGift {
   code: string;
   to_name: string;
   opened_at: string | null;
-  users: { email: string; name: string; email_reminders: boolean };
+  users: { id: string; email: string; name: string; email_reminders: boolean };
 }
 
 /** Sevdiğine yazılan mektupların günü geldiğini gönderene bildirir. */
@@ -135,7 +148,7 @@ export async function processGiftLetters(): Promise<void> {
     const letters = await fetchAll<DueGift>((from, to) =>
       supabaseAdmin
         .from('gift_letters')
-        .select('id, code, to_name, opened_at, users(email, name, email_reminders)')
+        .select('id, code, to_name, opened_at, users(id, email, name, email_reminders)')
         .lte('opens_on', calendarDate(env.CRON_TIMEZONE))
         .is('notified_at', null)
         .order('id')
@@ -155,6 +168,13 @@ export async function processGiftLetters(): Promise<void> {
           .update({ notified_at: new Date().toISOString() })
           .eq('id', letter.id);
         if (error) throw error;
+        if (!letter.opened_at)
+          await sendPush(letter.users.id, {
+            title: 'Mektubunun günü geldi',
+            body: `${letter.to_name} artık mektubunu açabilir. Bağlantıyı hatırlatmak ister misin?`,
+            path: '/mektup',
+            tag: `mektup-${letter.id}`,
+          });
       } catch (err) {
         logger.error('Failed to send gift letter email', err);
       }

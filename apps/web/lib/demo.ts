@@ -60,7 +60,8 @@ class DemoError extends Error {}
 const uid = () => crypto.randomUUID();
 const addMonths = (iso: string, months: number) => {
   const d = new Date(iso);
-  d.setMonth(d.getMonth() + months);
+  if (months === 0) d.setDate(d.getDate() + 7);
+  else d.setMonth(d.getMonth() + months);
   return d.toISOString();
 };
 

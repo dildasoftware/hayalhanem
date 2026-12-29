@@ -19,6 +19,7 @@ export default function PrivacyPage() {
           Yazdıkların: hayallerin, hatırlatma yanıtların, niyetlerin, günlüğün ve hane
           mektuplarına yazdığın sayfalar
         </li>
+        <li>Bildirimi açarsan cihazına bildirim göndermeye yarayan adres</li>
         <li>Teknik kayıtlar: istek zamanı ve IP adresi gibi güvenlik kayıtları</li>
       </ul>
       <p>
@@ -27,14 +28,19 @@ export default function PrivacyPage() {
       </p>
       <h2>Nasıl kullanıyoruz?</h2>
       <p>
-        Hayallerini sana göstermek ve seçtiğin zamanlarda e-posta göndermek için.
-        Yazdıklarını reklam için kullanmıyor ve satmıyoruz.
+        Hayallerini sana göstermek ve seçtiğin zamanlarda e-posta ve bildirim göndermek
+        için. Yazdıklarını reklam için kullanmıyor ve satmıyoruz.
       </p>
       <h2>Kimlerle paylaşılıyor?</h2>
       <ul>
+        <li>Vercel: sitenin çalıştığı sunucular</li>
         <li>Supabase: veritabanı ve giriş altyapısı</li>
         <li>
           Resend: e-posta gönderimi (hatırlatma e-postası hayalinin başlığını içerir)
+        </li>
+        <li>
+          Bildirimi açarsan tarayıcının bildirim servisi (Google, Apple, Mozilla ya da
+          Microsoft); içerik onlara şifreli gider
         </li>
       </ul>
       <p>Bu sağlayıcıların sunucuları yurt dışında olabilir.</p>

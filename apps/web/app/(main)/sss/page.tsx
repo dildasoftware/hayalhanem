@@ -36,10 +36,11 @@ export default function FaqPage() {
         Paylaştığın hayaller yeniden yalnızca senin olur. Ortak mektuplara yazdığın
         sayfalar hanede kalır; istemiyorsan ayrılmadan önce silebilirsin.
       </p>
-      <h2>Hatırlatma e-postası gelmezse ne yapmalıyım?</h2>
+      <h2>Hatırlatma gelmezse ne yapmalıyım?</h2>
       <p>
-        Önce spam klasörüne bak. <Link href="/ayarlar">Ayarlar</Link> sayfasında
-        e-postaların açık olduğunu da kontrol et.
+        Mektubun günü gelince her durumda bahçende açılır. E-posta için spam klasörüne
+        bak. <Link href="/ayarlar">Ayarlar</Link> sayfasında e-postaların açık olduğunu
+        kontrol et; oradan telefon bildirimini de açabilirsin.
       </p>
       <h2>Kandil tarihleri nereden geliyor?</h2>
       <p>

@@ -1,6 +1,5 @@
 import Footer from '../../components/layout/Footer';
 import Header from '../../components/layout/Header';
-import { isDemoMode } from '../../lib/supabase';
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -15,11 +14,6 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
       <main id="icerik" tabIndex={-1} className="flex-grow focus:outline-none">
         {children}
       </main>
-      {isDemoMode && (
-        <p className="bg-safran px-5 py-3 text-center text-murekkep">
-          Demo modu: yazdıkların yalnızca bu tarayıcıda saklanır, e-posta gönderilmez.
-        </p>
-      )}
       <Footer />
     </div>
   );

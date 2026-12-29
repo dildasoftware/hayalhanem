@@ -111,7 +111,7 @@ Yeni hayal kaydeder. `Authorization` header gerektirir.
 ```
 
 **Plan Limitleri:**
-- Ücretsiz: Maksimum 3 hayal
+- Satış kapalıyken (`PAYMENTS_ENABLED=false`) herkes sınırsız; açıkken ücretsiz: Maksimum 3 hayal
 - Çiçek/Meşe: Sınırsız
 
 ### GET /api/dreams

@@ -55,6 +55,7 @@ export const PLAN_LIMITS: Record<PlanType, {
   maxDreams: number;
   /** Aynı anda aktif olabilecek tekrarlayan niyet sayısı */
   maxIntentions: number;
+  /** Ay olarak; 0 = bir hafta */
   reminderIntervals: number[];
   weeklyEmail: boolean;
   shareCard: boolean;
@@ -65,7 +66,7 @@ export const PLAN_LIMITS: Record<PlanType, {
   free: {
     maxDreams: 3,
     maxIntentions: 3,
-    reminderIntervals: [1],
+    reminderIntervals: [0, 1],
     weeklyEmail: false,
     shareCard: false,
     aiAnalysis: false,
@@ -75,7 +76,7 @@ export const PLAN_LIMITS: Record<PlanType, {
   flower: {
     maxDreams: Infinity,
     maxIntentions: Infinity,
-    reminderIntervals: [1, 3, 6, 12],
+    reminderIntervals: [0, 1, 3, 6, 12],
     weeklyEmail: true,
     shareCard: true,
     aiAnalysis: false,
@@ -85,7 +86,7 @@ export const PLAN_LIMITS: Record<PlanType, {
   oak: {
     maxDreams: Infinity,
     maxIntentions: Infinity,
-    reminderIntervals: [1, 3, 6, 12],
+    reminderIntervals: [0, 1, 3, 6, 12],
     weeklyEmail: true,
     shareCard: true,
     aiAnalysis: true,
@@ -93,6 +94,13 @@ export const PLAN_LIMITS: Record<PlanType, {
     adFree: true,
   },
 };
+
+/**
+ * Geçerli sınırlar. Ücretli planlar satışta değilken alınamayan bir şeyle kimse
+ * kısıtlanmaz: herkes en geniş hayal, niyet ve süre haklarını kullanır.
+ */
+export const limitsFor = (plan: PlanType, salesOpen: boolean) =>
+  PLAN_LIMITS[salesOpen || plan === 'oak' ? plan : 'flower'];
 
 /** Pricing configuration (TRY) */
 export const PLAN_PRICING: Record<Exclude<PlanType, 'free'>, {

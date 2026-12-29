@@ -31,6 +31,14 @@ if (process.env.VERCEL) {
 }
 // Adres bir kez yazılsın yeter
 process.env.SUPABASE_URL ||= process.env.NEXT_PUBLIC_SUPABASE_URL;
+// Vercel'deki Supabase bağlantısı anahtarları kendi adlarıyla yazar. Next.js derlerken
+// process.env.NEXT_PUBLIC_... yazımını değerle değiştirdiği için atama takma adla yapılır.
+const vars = process.env;
+for (const [ours, theirs] of [
+  ['NEXT_PUBLIC_SUPABASE_ANON_KEY', 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY'],
+  ['SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SECRET_KEY'],
+])
+  if (!vars[ours] && vars[theirs]) vars[ours] = vars[theirs];
 // .env içinde boş bırakılan isteğe bağlı değer, hiç yazılmamış sayılır
 if (!process.env.CRON_SECRET) delete process.env.CRON_SECRET;
 
@@ -98,6 +106,10 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+
+  /** Telefon bildirimi anahtarları: `npm run bildirim-anahtari`. Boşsa bildirim kapalı. */
+  VAPID_PUBLIC_KEY: z.string().default(''),
+  VAPID_PRIVATE_KEY: z.string().default(''),
 
   /** Zamanlanmış işleri dışarıdan tetiklemek için anahtar (Vercel Cron). Boşsa uç kapalı. */
   CRON_SECRET: z.string().min(16).optional(),

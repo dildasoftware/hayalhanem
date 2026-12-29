@@ -155,7 +155,7 @@ export default function IntentionManager({
               checked={emailPrompt}
               onChange={(e) => setEmailPrompt(e.target.checked)}
             />
-            O gün sabah e-postayla hatırlat
+            O gün sabah bana hatırlat
           </label>
           <div className="flex gap-3">
             <Button
@@ -213,7 +213,7 @@ export default function IntentionManager({
                     run(() => updateIntention(i.id, { email_prompt: !i.email_prompt }))
                   }
                 >
-                  {i.email_prompt ? 'E-postayı kapat' : 'E-postayı aç'}
+                  {i.email_prompt ? 'Hatırlatmayı kapat' : 'Hatırlatmayı aç'}
                 </button>
                 <button
                   disabled={busy}

@@ -10,9 +10,11 @@ import {
   updateProfile,
 } from '../../lib/api';
 import { clearDrafts } from '../../lib/draft';
+import { turnOffPush } from '../../lib/push';
 import { isSimpleView, setSimpleView } from '../../lib/simpleView';
 import { supabase } from '../../lib/supabase';
 import InstallApp from '../pwa/InstallApp';
+import PushToggle from '../pwa/PushToggle';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
 import Modal from '../ui/Modal';
@@ -86,6 +88,7 @@ export default function Settings() {
     setDeleteError(null);
     try {
       await deleteAccount(password);
+      await turnOffPush().catch(() => undefined);
       clearDrafts();
       await supabase.auth.signOut();
       window.location.href = '/';
@@ -125,9 +128,9 @@ export default function Settings() {
                 onChange={(e) => setEmails(e.target.checked)}
               />
               <span>
-                Hatırlatma ve niyet e-postaları gelsin
+                Hatırlatmalar e-postayla da gelsin
                 <span className="block text-murekkep/80">
-                  Kapatırsan hayallerin yalnızca burada seni bekler.
+                  Kapatırsan mektupların burada seni bekler.
                 </span>
               </span>
             </label>
@@ -135,14 +138,14 @@ export default function Settings() {
               <input
                 type="checkbox"
                 className="mt-1 h-5 w-5 shrink-0 accent-[#C21F3A]"
-                checked={evenings && emails}
-                disabled={!emails}
+                checked={evenings}
                 onChange={(e) => setEvenings(e.target.checked)}
               />
               <span>
                 Ramazan akşamları kandilimi hatırlat
                 <span className="block text-murekkep/80">
-                  Akşam bir e-posta. O akşam zaten yazdıysan gelmez.
+                  Akşam bir e-posta, açıksa bir de bildirim. O akşam zaten yazdıysan
+                  gelmez.
                 </span>
               </span>
             </label>
@@ -178,6 +181,7 @@ export default function Settings() {
             </label>
           </section>
 
+          <PushToggle full />
           <InstallApp />
 
           <section className="space-y-4 border-t border-murekkep/20 pt-8">

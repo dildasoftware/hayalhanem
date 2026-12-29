@@ -12,7 +12,8 @@
 
 import cron, { ScheduledTask } from 'node-cron';
 import { supabaseAdmin } from '../../middleware/auth';
-import { sendReminderEmail } from '../mail/mailService';
+import { periodLabel, quoted, sendReminderEmail } from '../mail/mailService';
+import { sendPush } from '../push';
 import { logger } from '../../utils/logger';
 import { env } from '../../config/env';
 
@@ -102,23 +103,25 @@ export async function processReminders(): Promise<void> {
             throw new Error('User not found for reminder');
           }
 
-          // E-postayı kapatan kullanıcının hatırlatması panelde görünür, mail gitmez
-        if (!user.email_reminders) {
-          await markSent(reminder.id, sentAt);
-          continue;
-        }
-
-        // Gönderim başarısızsa hata fırlar, sent_at yazılmaz ve yarın yeniden denenir
-          await sendReminderEmail(
-            { email: user.email, name: user.name },
-            { id: dream.id, title: dream.title, sealedAt: dream.created_at },
-            reminder.month_number,
-            `reminder-${reminder.id}`,
-          );
+          // E-postayı kapatana mail gitmez; hatırlatma panelde ve telefon bildiriminde görünür.
+          // Gönderim başarısızsa hata fırlar, sent_at yazılmaz ve yarın yeniden denenir
+          if (user.email_reminders)
+            await sendReminderEmail(
+              { email: user.email, name: user.name },
+              { id: dream.id, title: dream.title, sealedAt: dream.created_at },
+              reminder.month_number,
+              `reminder-${reminder.id}`,
+            );
 
           // Hatırlatmayı gönderildi olarak işaretle
           await markSent(reminder.id, sentAt);
           sentCount++;
+          await sendPush(user.id, {
+            title: 'Geçmişteki senden mektup var',
+            body: `${quoted(dream.title)} hayalinin üzerinden ${periodLabel(reminder.month_number)} geçti.`,
+            path: `/hayal/${dream.id}`,
+            tag: `hayal-${reminder.id}`,
+          });
 
           // Dream'in reminded_count'unu artır ve next_remind_at'ini güncelle
           const newRemindedCount = (dream.reminded_count ?? 0) + 1;

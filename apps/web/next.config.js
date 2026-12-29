@@ -11,6 +11,11 @@ if (parseEnv && fs.existsSync(rootEnv)) {
     if (key.startsWith('NEXT_PUBLIC_')) process.env[key] ||= value;
 }
 
+// Vercel'deki Supabase bağlantısı açık anahtarı bu adla kendisi yazar
+if (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||=
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,

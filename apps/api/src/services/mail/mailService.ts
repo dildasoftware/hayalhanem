@@ -32,6 +32,7 @@ const TEMPLATES_DIR = [
 
 export type TemplateName =
   | 'mail_welcome'
+  | 'mail_reminder_1w'
   | 'mail_reminder_1m'
   | 'mail_reminder_3m'
   | 'mail_reminder_6m'
@@ -51,6 +52,7 @@ export type TemplateName =
 const url = (pathname: string): string => new URL(pathname, env.APP_URL).toString();
 
 const REMINDER_TEMPLATES: Record<number, TemplateName> = {
+  0: 'mail_reminder_1w',
   1: 'mail_reminder_1m',
   3: 'mail_reminder_3m',
   6: 'mail_reminder_6m',
@@ -133,7 +135,7 @@ async function deliver(
 }
 
 /** Hayalin adı konu satırında: tek satır, uzunsa kelime sonunda kısaltılmış. */
-function quoted(title: string): string {
+export function quoted(title: string): string {
   const line = title.replace(/\s+/g, ' ').trim();
   const short = line.length <= 48 ? line : `${line.slice(0, 47).replace(/\s+\S*$/, '')}…`;
   return `“${short}”`;
@@ -170,7 +172,11 @@ export async function sendWelcomeEmail(
   await deliver(user.email, `${quoted(dream.title)} hayalin mühürlendi ✨`, html);
 }
 
-/** 1, 3, 6 veya 12. ay hatırlatması. */
+/** Hatırlatmanın süresi; 0 = bir hafta. */
+export const periodLabel = (months: number): string =>
+  months === 0 ? 'bir hafta' : months === 12 ? '1 yıl' : `${months} ay`;
+
+/** Bir hafta ile 1, 3, 6 veya 12. ay hatırlatması. */
 export async function sendReminderEmail(
   user: EmailUser,
   dream: EmailDream,
@@ -190,10 +196,9 @@ export async function sendReminderEmail(
     anniversaryDate: date(new Date()),
     dreamUrl: url(`/hayal/${dream.id}`),
   });
-  const period = monthNumber === 12 ? '1 yıl' : `${monthNumber} ay`;
   await deliver(
     user.email,
-    `${quoted(dream.title)} hayalinin üzerinden ${period} geçti 🌙`,
+    `${quoted(dream.title)} hayalinin üzerinden ${periodLabel(monthNumber)} geçti 🌙`,
     html,
     idempotencyKey,
   );

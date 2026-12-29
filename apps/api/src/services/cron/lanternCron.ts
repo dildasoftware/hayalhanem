@@ -12,6 +12,7 @@ import { calendarDate } from '../../utils/date';
 import { fetchAll } from '../../utils/http';
 import { logger } from '../../utils/logger';
 import { sendLanternEmail } from '../mail/mailService';
+import { sendPush } from '../push';
 
 let task: ScheduledTask | null = null;
 
@@ -22,14 +23,14 @@ export async function processLanternReminders(now: Date = new Date()): Promise<v
 
   try {
     const [users, written] = await Promise.all([
-      fetchAll<{ id: string; email: string; name: string }>((from, to) =>
-        supabaseAdmin
-          .from('users')
-          .select('id, email, name')
-          .eq('ramadan_reminder', true)
-          .eq('email_reminders', true)
-          .order('id')
-          .range(from, to),
+      fetchAll<{ id: string; email: string; name: string; email_reminders: boolean }>(
+        (from, to) =>
+          supabaseAdmin
+            .from('users')
+            .select('id, email, name, email_reminders')
+            .eq('ramadan_reminder', true)
+            .order('id')
+            .range(from, to),
       ),
       fetchAll<{ user_id: string }>((from, to) =>
         supabaseAdmin
@@ -47,11 +48,18 @@ export async function processLanternReminders(now: Date = new Date()): Promise<v
       if (done.has(user.id)) continue;
       try {
         // Aynı gün ikinci kez çalışırsa anahtar sayesinde ikinci mail gitmez
-        await sendLanternEmail(
-          user,
-          { number: day, question: lanternQuestion(day) },
-          `lantern-${user.id}-${today}`,
-        );
+        if (user.email_reminders)
+          await sendLanternEmail(
+            user,
+            { number: day, question: lanternQuestion(day) },
+            `lantern-${user.id}-${today}`,
+          );
+        await sendPush(user.id, {
+          title: `${day}. akşamın kandili`,
+          body: lanternQuestion(day),
+          path: '/ramazan',
+          tag: `kandil-${today}`,
+        });
         sent++;
       } catch (err) {
         logger.error('Failed to send lantern reminder', err);

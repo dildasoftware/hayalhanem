@@ -27,6 +27,7 @@ import {
   FulfillDreamSchema,
   DreamListQuerySchema,
 } from '../utils/validators';
+import { env } from '../config/env';
 import { logger } from '../utils/logger';
 import stepsRouter from './steps';
 import { sendFulfilledEmail, sendWelcomeEmail } from '../services/mail/mailService';
@@ -61,14 +62,15 @@ function withCounts(row: Record<string, unknown>): Dream {
 
 /**
  * Verilen ay offset'lerinden ISO-8601 hatırlatma tarihleri üretir.
- * @param intervals - ay offset'leri ([1, 3, 6, 12])
+ * @param intervals - ay offset'leri ([1, 3, 6, 12]); 0 = bir hafta
  * @returns ISO tarih string'leri dizisi
  */
 function computeRemindDates(intervals: number[]): string[] {
   const now = new Date();
   return intervals.map((months) => {
     const d = new Date(now);
-    d.setMonth(d.getMonth() + months);
+    if (months === 0) d.setDate(d.getDate() + 7);
+    else d.setMonth(d.getMonth() + months);
     return d.toISOString();
   });
 }
@@ -108,8 +110,8 @@ router.post(
       }
 
       // Plan limitlerini runtime'da import et (build-time sorununu önle)
-      const { PLAN_LIMITS: limits } = await import('@hayalhanem/shared');
-      const planConfig = limits[userRecord.plan as keyof typeof limits];
+      const { limitsFor } = await import('@hayalhanem/shared');
+      const planConfig = limitsFor(userRecord.plan, env.PAYMENTS_ENABLED);
       const currentCount: number = userRecord.dream_count ?? 0;
 
       if (currentCount >= planConfig.maxDreams) {

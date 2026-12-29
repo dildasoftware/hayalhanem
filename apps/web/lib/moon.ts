@@ -2,8 +2,8 @@ import { toHijri } from '@hayalhanem/shared';
 
 const SYNODIC = 29.53;
 
-/** Mektubun bekleme süresi (ay) → simgesindeki ay. Süre uzadıkça dolar. */
-export const WAIT_PHASE: Record<number, number> = { 1: 0.15, 3: 0.25, 6: 0.36, 12: 0.5 };
+/** Mektubun bekleme süresi (ay; 0 = bir hafta) → simgesindeki ay. Süre uzadıkça dolar. */
+export const WAIT_PHASE: Record<number, number> = { 0: 0.08, 1: 0.15, 3: 0.25, 6: 0.36, 12: 0.5 };
 
 /**
  * Hicri aylar hilalle başladığı için hicri gün, ayın evresini verir.

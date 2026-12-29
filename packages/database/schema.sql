@@ -138,7 +138,7 @@ CREATE TABLE dreams (
 );
 
 COMMENT ON TABLE dreams IS 'User dreams / goals with periodic reminder scheduling';
-COMMENT ON COLUMN dreams.remind_intervals IS 'JSON array of month offsets for reminders, e.g. [1,3,6,12]';
+COMMENT ON COLUMN dreams.remind_intervals IS 'JSON array of month offsets for reminders, e.g. [1,3,6,12]; 0 = one week';
 COMMENT ON COLUMN dreams.remind_at IS 'Pre-computed reminder timestamps derived from remind_intervals + created_at';
 COMMENT ON COLUMN dreams.next_remind_at IS 'Next upcoming reminder timestamp for efficient querying';
 COMMENT ON COLUMN dreams.tags IS 'Free-form user tags for organizing dreams';
@@ -373,6 +373,19 @@ CREATE TABLE gift_letters (
 );
 
 COMMENT ON TABLE gift_letters IS 'A sealed letter to someone without an account, shared by secret link';
+
+-- ---------------------------------------------------------------------------
+-- 3.13 push_subscriptions — telefon bildirimi isteyen cihazlar
+-- ---------------------------------------------------------------------------
+CREATE TABLE push_subscriptions (
+  endpoint   text        PRIMARY KEY,
+  user_id    uuid        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  p256dh     text        NOT NULL,
+  auth       text        NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+COMMENT ON TABLE push_subscriptions IS 'Devices that asked for phone notifications; read only by the API';
 COMMENT ON TABLE households IS 'A family or friend group sharing a garden';
 COMMENT ON TABLE amens IS 'One amen per person per shared dream';
 COMMENT ON TABLE household_letters IS 'Letters written together, sealed for everyone until opens_on';
@@ -422,6 +435,7 @@ CREATE INDEX idx_letter_pages_user           ON letter_pages (user_id);
 CREATE INDEX idx_ramadan_letters_due         ON ramadan_letters (opens_on) WHERE notified_at IS NULL;
 CREATE INDEX idx_gift_letters_user           ON gift_letters (user_id, created_at DESC);
 CREATE INDEX idx_gift_letters_due            ON gift_letters (opens_on) WHERE notified_at IS NULL;
+CREATE INDEX idx_push_subscriptions_user     ON push_subscriptions (user_id);
 
 -- daily_inspirations
 CREATE INDEX idx_daily_inspirations_date           ON daily_inspirations (date DESC);
@@ -500,7 +514,9 @@ BEGIN
 
   FOR month_offset IN SELECT (value::int) FROM jsonb_array_elements_text(p_remind_intervals) AS value
   LOOP
-    result := array_append(result, p_created_at + (month_offset || ' months')::interval);
+    result := array_append(result, p_created_at +
+      CASE WHEN month_offset = 0 THEN interval '7 days'
+           ELSE (month_offset || ' months')::interval END);
   END LOOP;
 
   RETURN result;
@@ -635,6 +651,7 @@ ALTER TABLE household_letters  ENABLE ROW LEVEL SECURITY;
 ALTER TABLE letter_pages       ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ramadan_letters    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE gift_letters       ENABLE ROW LEVEL SECURITY;
+ALTER TABLE push_subscriptions ENABLE ROW LEVEL SECURITY;
 
 -- ---------------------------------------------------------------------------
 -- 6.1 users policies
@@ -827,7 +844,7 @@ REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO service_role;
 
 -- Okuma: hangi satırları göreceğini RLS politikaları belirler. Hane tabloları yok; onları ve
--- günü gelmemiş mektupları saklayan ramadan_letters ile gift_letters'ı yalnızca API okur.
+-- günü gelmemiş mektupları saklayan ramadan_letters ile gift_letters'ı, bir de bildirim adreslerini yalnızca API okur.
 GRANT SELECT
   ON users, dreams, reminders, inspirations, subscriptions, daily_inspirations,
      intentions, journal_entries, dream_steps

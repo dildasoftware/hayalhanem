@@ -76,7 +76,7 @@ Arka plandaki sahne video değil, tarayıcıda gerçek zamanlı çizilen bir 3B 
     <td valign="top">
       <img src="docs/gorseller/ana-sayfa.webp" alt="Kış gündüzünde ana sayfa"><br>
       <b>✨ Zaman kapsülü</b><br>
-      Hayalini mühürle; 1, 3, 6 ya da 12 ay sonra sana dönsün. Gerçekleşti mi, yolda mı, yoksa zamanı mı değil? Yanıtını sen verirsin.
+      Hayalini mühürle; bir hafta, birkaç ay ya da bir yıl sonra sana dönsün. Gerçekleşti mi, yolda mı, yoksa zamanı mı değil? Yanıtını sen verirsin.
     </td>
   </tr>
 </table>
@@ -87,6 +87,7 @@ Arka plandaki sahne video değil, tarayıcıda gerçek zamanlı çizilen bir 3B 
 | 🤲 **Niyet ve günlük** | Her gün, her cuma, ayda bir ya da kandillerde tekrarlanan niyetler; miladi ve hicri tarihli günlük |
 | 📖 **Kaynaklı ilham** | Yalnızca kaynağıyla karşılaştırılmış ayet, hadis ve dualar gösterilir. Yöntem: [docs/VERI.md](docs/VERI.md) |
 | ✍️ **Taslak koruması** | Sayfa kapansa da yarım kalan yazı aynı cihazda geri gelir |
+| 🔔 **Telefon bildirimi** | Mektubun dönünce, niyetinin günü gelince telefonuna haber gelir |
 | 📱 **Telefonda uygulama gibi** | Ana ekrana eklenir, bağlantı kopunca ne yapacağını söyler |
 | ♿ **Erişilebilirlik** | WCAG 2.2 AA'ya göre axe ile otomatik tarama, klavye desteği, azaltılmış hareket |
 | 🔐 **Verinin sahibi sensin** | Bütün verini indirebilir, hesabını kalıcı olarak silebilirsin |
@@ -133,6 +134,7 @@ Tarayıcıda [localhost:3000](http://localhost:3000) adresini aç.
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Evet | Tarayıcıya giden anahtar (`sb_publishable_`) |
 | `SUPABASE_SERVICE_ROLE_KEY` | Evet | Sunucu anahtarı (`sb_secret_`). **Kimseyle paylaşılmaz** |
 | `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | E-posta için | Yoksa hatırlatma, doğrulama ve şifre yenileme e-postaları gitmez |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Bildirim için | `npm run bildirim-anahtari` üretir; yoksa telefon bildirimi düğmesi görünmez |
 | `CRON_SECRET` | Yayında | Zamanlanmış işleri yalnızca Vercel'in tetiklemesini sağlar |
 | `NEXT_PUBLIC_CONTACT_EMAIL` | Önerilir | İletişim sayfasında görünen adres |
 | `PAYMENTS_ENABLED` | Hayır | Ücretli satış. Varsayılan: kapalı |
@@ -176,6 +178,7 @@ flowchart LR
     W -. oturum .-> S1[Supabase Auth]
     P --> S2[(PostgreSQL<br/>RLS açık)]
     P --> R[Resend<br/>e-posta]
+    P --> B[Web Push<br/>telefon bildirimi]
 ```
 
 Mühürlü bir mektubun yolculuğu:
@@ -204,7 +207,7 @@ sequenceDiagram
 | **3B dünya** | Three.js ile yazılmış, React'ten bağımsız özel motor |
 | **API** | Express, Zod, TypeScript |
 | **Veri ve giriş** | Supabase (PostgreSQL, Auth, satır düzeyi güvenlik) |
-| **E-posta ve ödeme** | Resend, iyzico (satış kapalı) |
+| **E-posta, bildirim, ödeme** | Resend, Web Push, iyzico (satış kapalı) |
 | **Test** | Jest, PGlite üzerinde gerçek şema testleri |
 
 ### Klasörler

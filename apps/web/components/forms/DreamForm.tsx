@@ -2,16 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import {
-  DREAM_CATEGORY_LABELS,
-  PLAN_LIMITS,
-  type DreamCategory,
-} from '@hayalhanem/shared';
+import { DREAM_CATEGORY_LABELS, limitsFor, type DreamCategory } from '@hayalhanem/shared';
 import { errorMessage } from '../../hooks/useLoad';
 import { createDream, getCurrentUser } from '../../lib/api';
 import { formatDate } from '../../lib/date';
 import { takeDraftTitle, useDraft } from '../../lib/draft';
 import { WAIT_PHASE } from '../../lib/moon';
+import { SALES_OPEN } from '../../lib/sales';
 import Moon from '../scene/Moon';
 import WaxSeal from '../scene/WaxSeal';
 import Notice from '../ui/Notice';
@@ -19,6 +16,7 @@ import SealRitual from './SealRitual';
 
 /** Süre uzadıkça ay dolar: hilalden dolunaya */
 const INTERVALS = [
+  { months: 0, label: '1 hafta' },
   { months: 1, label: '1 ay' },
   { months: 3, label: '3 ay' },
   { months: 6, label: '6 ay' },
@@ -32,7 +30,9 @@ export default function DreamForm() {
   const [content, setContent, contentBack] = useDraft('hayal-mektubu');
   const [category, setCategory] = useState<DreamCategory>('diger');
   const [intervals, setIntervals] = useState<number[]>([1]);
-  const [allowed, setAllowed] = useState<number[]>(PLAN_LIMITS.free.reminderIntervals);
+  const [allowed, setAllowed] = useState<number[]>(
+    limitsFor('free', SALES_OPEN).reminderIntervals,
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sealed, setSealed] = useState<{
@@ -46,7 +46,7 @@ export default function DreamForm() {
     if (draft) setTitle(draft);
     getCurrentUser()
       .then(({ data }) => {
-        if (data) setAllowed(PLAN_LIMITS[data.plan].reminderIntervals);
+        if (data) setAllowed(limitsFor(data.plan, SALES_OPEN).reminderIntervals);
       })
       // Plan okunamazsa ücretsiz aralıklar gösterilir; kaydederken API yine denetler
       .catch(() => undefined);
@@ -157,7 +157,7 @@ export default function DreamForm() {
 
       <fieldset className="mt-9">
         <legend className="mb-3 font-bold">Ne zaman dönsün?</legend>
-        <div className="grid grid-cols-4 gap-2 md:max-w-md md:gap-5">
+        <div className="grid grid-cols-5 gap-1 md:max-w-lg md:gap-5">
           {INTERVALS.map((i) => {
             const locked = !allowed.includes(i.months);
             return (
@@ -178,14 +178,16 @@ export default function DreamForm() {
                     className="h-14 w-14 md:h-16 md:w-16"
                   />
                 </span>
-                <span className="text-xl peer-checked:font-bold">{i.label}</span>
+                <span className="text-center text-lg peer-checked:font-bold md:text-xl">
+                  {i.label}
+                </span>
               </label>
             );
           })}
         </div>
         {allowed.length < INTERVALS.length && (
           <p className="mt-3 text-murekkep/80">
-            Ücretsiz planda mektubun 1 ay sonra döner.{' '}
+            Ücretsiz planda mektubun 1 hafta ya da 1 ay sonra döner.{' '}
             <Link href="/abonelik" className="bag">
               Diğer zamanlar için planlara bak
             </Link>

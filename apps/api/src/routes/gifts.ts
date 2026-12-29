@@ -28,6 +28,7 @@ import { env } from '../config/env';
 import { authMiddleware, supabaseAdmin } from '../middleware/auth';
 import { createRateLimiter } from '../middleware/rateLimiter';
 import { sendGiftOpenedEmail } from '../services/mail/mailService';
+import { sendPush } from '../services/push';
 import { giftCalendar } from '../utils/calendarFile';
 import { calendarDate } from '../utils/date';
 import { asyncHandler, HttpError, parseBody } from '../utils/http';
@@ -120,9 +121,11 @@ router.post(
         .update({ opened_at: new Date().toISOString() })
         .eq('id', letter.id)
         .is('opened_at', null)
-        .select('users(email, name, email_reminders)')
+        .select('users(id, email, name, email_reminders)')
         .returns<
-          { users: { email: string; name: string; email_reminders: boolean } }[]
+          {
+            users: { id: string; email: string; name: string; email_reminders: boolean };
+          }[]
         >();
       if (error) throw error;
       const sender = data[0]?.users;
@@ -132,6 +135,13 @@ router.post(
           letter.to_name,
           `gift-opened-${letter.id}`,
         ).catch((err) => logger.error('Failed to send gift opened email', err));
+      if (sender)
+        await sendPush(sender.id, {
+          title: 'Mektubunun mührü kırıldı',
+          body: `${letter.to_name} mektubunu açtı.`,
+          path: '/mektup',
+          tag: `acildi-${letter.id}`,
+        });
     }
     res.json({ success: true } satisfies ApiResponse);
   }),

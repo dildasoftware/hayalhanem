@@ -11,6 +11,21 @@ plan ticari olmayan kullanım içindir; satış açılırken Pro'ya geçilmelidi
 
 ---
 
+## Kısa yol: Supabase'i Vercel'den ekle
+
+Anahtar kopyalamadan kurulur; aşağıdaki 1. bölümün anahtar adımları ve 4. bölümdeki ilk üç
+değişken gerekmez.
+
+1. Vercel → proje → **Storage** → Supabase → bölge **Frankfurt**, plan **Free**. Vercel anahtarları
+   projeye kendisi yazar; uygulama `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` ve `SUPABASE_SECRET_KEY`
+   adlarını da tanır.
+2. Supabase'i aç → **SQL Editor** → önce `packages/database/schema.sql`, sonra `seed.sql`.
+3. Vercel → **Settings → Environment Variables**: `CRON_SECRET`, `NEXT_PUBLIC_CONTACT_EMAIL` ve
+   `npm run bildirim-anahtari` komutunun verdiği iki `VAPID_...` değeri.
+4. **Deployments → Redeploy**. Sarı "Deneme sürümü" şeridi kaybolursa gerçek sürüm yayındadır.
+
+---
+
 ## 1. Supabase Kurulumu
 
 ### Proje Oluşturma
@@ -83,10 +98,12 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_...
 SUPABASE_SERVICE_ROLE_KEY=sb_secret_...
 CRON_SECRET=en az 16 karakterlik rastgele bir metin
 NEXT_PUBLIC_CONTACT_EMAIL=insanların yazabileceği adres
+VAPID_PUBLIC_KEY=   # ikisi: npm run bildirim-anahtari
+VAPID_PRIVATE_KEY=
 ```
 
 Resend hazır olunca `RESEND_API_KEY` ve `RESEND_FROM_EMAIL` eklenir. Bunlar yokken site çalışır
-ama e-posta gitmez, kayıtta adres doğrulanmaz ve şifre yenilenemez. Kendi alan adın olunca
+ama e-posta gitmez (telefon bildirimi gider), kayıtta adres doğrulanmaz ve şifre yenilenemez. Kendi alan adın olunca
 `APP_URL` ve `NEXT_PUBLIC_APP_URL` de eklenir; yoksa Vercel'in verdiği adres kullanılır.
 
 `NEXT_PUBLIC_` ile başlayan bir değer değişince yeniden deploy etmek gerekir.

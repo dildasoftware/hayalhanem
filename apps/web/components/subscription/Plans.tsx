@@ -11,7 +11,7 @@ import {
 import { useAuth } from '../../hooks/useAuth';
 import { errorMessage } from '../../hooks/useLoad';
 import { createCheckout } from '../../lib/api';
-import { isDemoMode } from '../../lib/supabase';
+import { SALES_OPEN } from '../../lib/sales';
 import Button from '../ui/Button';
 import PlanPlant from './PlanPlant';
 import Modal from '../ui/Modal';
@@ -19,13 +19,10 @@ import Notice from '../ui/Notice';
 
 type PaidPlan = 'flower' | 'oak';
 
-const PAYMENTS_ENABLED =
-  process.env.NEXT_PUBLIC_PAYMENTS_ENABLED === 'true' && !isDemoMode;
-
 const FEATURES: Record<PaidPlan, { text: string; ready: boolean }[]> = {
   flower: [
     { text: 'Sınırsız hayal ve niyet', ready: true },
-    { text: '1, 3, 6 ve 12 ay sonrası için hatırlatma', ready: true },
+    { text: '1 haftadan 1 yıla kadar bütün süreler', ready: true },
     { text: 'Haftalık Cuma özeti', ready: false },
     { text: 'Paylaşım kartı', ready: false },
   ],
@@ -98,13 +95,38 @@ export default function Plans({ paymentResult }: { paymentResult?: string }) {
     }
   };
 
+  if (!SALES_OPEN)
+    return (
+      <div className="sayfa pb-24 pt-32">
+        <h1 className="mb-3 text-baslik">Şu an her şey ücretsiz</h1>
+        <p className="mb-10 max-w-2xl text-xl text-murekkep/80">
+          Ücretli planlar satışta değil, bu yüzden kimseye sınır koymuyoruz. İleride satış
+          başlarsa bugüne kadar mühürlediklerin olduğu gibi durur.
+        </p>
+        <section className="max-w-2xl bg-kagit p-8 md:p-10">
+          <PlanPlant plan="free" />
+          <ul className="mb-8 mt-6 space-y-3 text-lg text-murekkep/85">
+            <li>Sınırsız hayal, niyet ve günlük yazısı</li>
+            <li>1 hafta, 1, 3, 6 ay ya da 1 yıl sonra dönen mektuplar</li>
+            <li>Sevdiklerine mühürlü mektup</li>
+            <li>{MAX_HOUSEHOLD} kişiye kadar hane halkı</li>
+            <li>Ramazan defteri, günün ilhamı ve hicri takvim</li>
+          </ul>
+          <Link
+            href={user ? '/hayal-yaz' : '/kayit'}
+            className="inline-block rounded-md bg-lal px-6 py-3 text-xl font-bold text-white hover:bg-lal-koyu"
+          >
+            {user ? 'Hayal yaz' : 'Ücretsiz başla'}
+          </Link>
+        </section>
+      </div>
+    );
+
   return (
     <div className="sayfa space-y-12 pb-24 pt-32">
       <header className="max-w-2xl">
         <h1 className="mb-3 text-baslik">Planlar</h1>
-        <p className="text-xl text-murekkep/80">
-          Ücretsiz başla. {!PAYMENTS_ENABLED && 'Ücretli planlar henüz satışta değil.'}
-        </p>
+        <p className="text-xl text-murekkep/80">Ücretsiz başla, istersen sonra geç.</p>
       </header>
 
       {result && <Notice tone={result.tone}>{result.text}</Notice>}
@@ -131,7 +153,7 @@ export default function Plans({ paymentResult }: { paymentResult?: string }) {
           <ul className="mb-8 space-y-3 text-lg text-murekkep/85">
             <li>{PLAN_LIMITS.free.maxDreams} mühürlü hayal</li>
             <li>{PLAN_LIMITS.free.maxIntentions} tekrarlayan niyet</li>
-            <li>1 ay sonrası için hatırlatma</li>
+            <li>1 hafta ve 1 ay sonrası için hatırlatma</li>
             <li>Sınırsız günlük yazısı</li>
             <li>{MAX_HOUSEHOLD} kişiye kadar hane halkı</li>
             <li>Günün ilhamı ve hicri takvim</li>
@@ -164,9 +186,7 @@ export default function Plans({ paymentResult }: { paymentResult?: string }) {
                   </li>
                 ))}
               </ul>
-              {!PAYMENTS_ENABLED ? (
-                <p className="mt-auto py-3 text-murekkep/80">Yakında</p>
-              ) : user ? (
+              {user ? (
                 <Button
                   variant="secondary"
                   className="mt-auto"
@@ -188,12 +208,10 @@ export default function Plans({ paymentResult }: { paymentResult?: string }) {
           );
         })}
       </div>
-      {PAYMENTS_ENABLED && (
-        <p className="text-murekkep/80">
-          Ödeme tek çekimdir, kendiliğinden yenilenmez. Dönem bitmeden e-postayla haber
-          veririz.
-        </p>
-      )}
+      <p className="text-murekkep/80">
+        Ödeme tek çekimdir, kendiliğinden yenilenmez. Dönem bitmeden e-postayla haber
+        veririz.
+      </p>
 
       <Modal
         isOpen={!!checkoutHtml}

@@ -6,6 +6,7 @@ import { useAnimate, useReducedMotion } from 'framer-motion';
 import { formatDate } from '../../lib/date';
 import World from '../world/World';
 import WaxSeal from '../scene/WaxSeal';
+import PushToggle from '../pwa/PushToggle';
 
 /** Mektup katlanır, mühürlenir, göğe çıkar; ışığı bahçeye düşer ve hayalin filizi çıkar. */
 export default function SealRitual({
@@ -129,6 +130,7 @@ export default function SealRitual({
               Bahçene bak
             </Link>
           </div>
+          <PushToggle />
         </div>
       )}
     </div>

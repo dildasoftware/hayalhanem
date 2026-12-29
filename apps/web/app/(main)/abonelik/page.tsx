@@ -3,7 +3,7 @@ import Plans from '../../../components/subscription/Plans';
 
 export const metadata: Metadata = {
   title: 'Planlar',
-  description: 'Tohum ücretsiz. Çiçek ve Meşe planları yakında.',
+  description: 'HayalHanem şu an sınırsız ve ücretsiz.',
 };
 
 export default function PlansPage({

@@ -19,12 +19,13 @@ import { calendarDate } from '../../utils/date';
 import { fetchAll } from '../../utils/http';
 import { logger } from '../../utils/logger';
 import { sendIntentionEmail } from '../mail/mailService';
+import { sendPush } from '../push';
 
 let task: ScheduledTask | null = null;
 
 type Row = Pick<Intention, 'id' | 'title' | 'schedule' | 'weekday' | 'month_day'> & {
   last_prompted_on: string | null;
-  users: { id: string; email: string; name: string };
+  users: { id: string; email: string; name: string; email_reminders: boolean };
 };
 
 export async function processIntentions(now: Date = new Date()): Promise<void> {
@@ -42,11 +43,10 @@ export async function processIntentions(now: Date = new Date()): Promise<void> {
       supabaseAdmin
         .from('intentions')
         .select(
-          'id, title, schedule, weekday, month_day, last_prompted_on, users!inner(id, email, name)',
+          'id, title, schedule, weekday, month_day, last_prompted_on, users!inner(id, email, name, email_reminders)',
         )
         .eq('is_active', true)
         .eq('email_prompt', true)
-        .eq('users.email_reminders', true)
         .order('id')
         .range(from, to),
     )) as unknown as Row[];
@@ -63,12 +63,13 @@ export async function processIntentions(now: Date = new Date()): Promise<void> {
 
     for (const [userId, due] of byUser) {
       try {
-        await sendIntentionEmail(
-          due[0].users,
-          due.map((i) => i.title),
-          day,
-          `intentions-${userId}-${today}`,
-        );
+        if (due[0].users.email_reminders)
+          await sendIntentionEmail(
+            due[0].users,
+            due.map((i) => i.title),
+            day,
+            `intentions-${userId}-${today}`,
+          );
         const { error } = await supabaseAdmin
           .from('intentions')
           .update({ last_prompted_on: today })
@@ -77,6 +78,15 @@ export async function processIntentions(now: Date = new Date()): Promise<void> {
             due.map((i) => i.id),
           );
         if (error) throw error;
+        await sendPush(userId, {
+          title: 'Bugünkü niyetin',
+          body: due
+            .map((i) => i.title)
+            .join(', ')
+            .slice(0, 160),
+          path: '/gunluk',
+          tag: `niyet-${today}`,
+        });
         sent++;
       } catch (err) {
         failed++;

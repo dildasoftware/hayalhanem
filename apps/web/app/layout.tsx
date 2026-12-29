@@ -7,6 +7,7 @@ import '@fontsource/amiri/arabic-400.css';
 import './globals.css';
 import { AppSetup } from '../components/pwa/InstallApp';
 import { siteUrl } from '../lib/siteUrl';
+import { isDemoMode } from '../lib/supabase';
 
 /** SEO and social sharing metadata for HayalHanem */
 export const metadata: Metadata = {
@@ -54,12 +55,13 @@ export const metadata: Metadata = {
       'İslami içerikli hayal zaman kapsülü. Hayallerini yaz, mühürle, zamanı gelince hatırla.',
     images: ['/og-image.jpg'],
   },
+  // Deneme sürümü arama sonuçlarına girmesin
   robots: {
-    index: true,
-    follow: true,
+    index: !isDemoMode,
+    follow: !isDemoMode,
     googleBot: {
-      index: true,
-      follow: true,
+      index: !isDemoMode,
+      follow: !isDemoMode,
       'max-video-preview': -1,
       'max-image-preview': 'large',
       'max-snippet': -1,
@@ -94,6 +96,12 @@ export default function RootLayout({
       <body>
         <AppSetup />
         {children}
+        {isDemoMode && (
+          <p className="sticky bottom-0 z-40 bg-safran px-4 py-2 text-center text-lg leading-snug text-murekkep">
+            Deneme sürümü: yazdıkların yalnızca bu tarayıcıda kalır, mektuplar geri
+            dönmez.
+          </p>
+        )}
       </body>
     </html>
   );

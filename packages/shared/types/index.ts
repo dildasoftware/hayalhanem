@@ -30,6 +30,7 @@ export type {
 
 export {
   PLAN_LIMITS,
+  limitsFor,
   PLAN_PRICING,
 } from './user';
 

@@ -256,7 +256,7 @@ export default function DreamDetail({
                         : r.sent_at
                           ? 'Mektubun geldi, yanıtını bekliyor'
                           : active
-                            ? `${r.month_number}. ay mektubu zamanını bekliyor`
+                            ? `${r.month_number === 0 ? 'Bir hafta' : `${r.month_number}. ay`} mektubu zamanını bekliyor`
                             : 'Bu mektuba gerek kalmadı'}
                     </p>
                     {r.note && (

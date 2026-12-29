@@ -1,5 +1,11 @@
 const sendReminderEmail = jest.fn();
-jest.mock('../src/services/mail/mailService', () => ({ sendReminderEmail }));
+const sendPush = jest.fn();
+jest.mock('../src/services/push', () => ({ sendPush }));
+jest.mock('../src/services/mail/mailService', () => ({
+  sendReminderEmail,
+  quoted: (t: string) => t,
+  periodLabel: String,
+}));
 
 type Row = { id: string; month_number: number; sent_at: string | null; dreams: any };
 let rows: Row[] = [];
@@ -51,7 +57,10 @@ const make = (id: string, status = 'active'): Row => ({
   },
 });
 
-beforeEach(() => sendReminderEmail.mockReset().mockResolvedValue(undefined));
+beforeEach(() => {
+  sendReminderEmail.mockReset().mockResolvedValue(undefined);
+  sendPush.mockReset().mockResolvedValue(undefined);
+});
 
 test('gönderilemeyen hatırlatma "gönderildi" işaretlenmez, diğerleri gider', async () => {
   rows = [make('a'), make('b'), make('c')];
@@ -61,6 +70,8 @@ test('gönderilemeyen hatırlatma "gönderildi" işaretlenmez, diğerleri gider'
 
   await processReminders();
   expect(rows.every((r) => r.sent_at)).toBe(true);
+  // Yeniden deneme bildirimi çoğaltmaz
+  expect(sendPush).toHaveBeenCalledTimes(3);
 });
 
 test('200 kayıtlık partiyi aşan kuyruk aynı gün biter, kimse iki kez mail almaz', async () => {
@@ -77,9 +88,10 @@ test('gerçekleşmiş veya silinmiş hayal için mail gitmez', async () => {
   expect(sendReminderEmail).not.toHaveBeenCalled();
 });
 
-test('e-postayı kapatan kullanıcıya mail gitmez', async () => {
+test('e-postayı kapatan kullanıcıya mail gitmez, bildirim gider', async () => {
   rows = [make('a')];
   rows[0].dreams.users.email_reminders = false;
   await processReminders();
   expect(sendReminderEmail).not.toHaveBeenCalled();
+  expect(sendPush).toHaveBeenCalledTimes(1);
 });
