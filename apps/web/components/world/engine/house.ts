@@ -1,13 +1,17 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { canvasTexture, rng, type Shared } from './shared';
+import { canvasTexture, NOISE, rng, type Shared } from './shared';
 
 /** Kar, evin ve iskelenin yukarı bakan yüzlerine yağar */
 export function snowy<T extends THREE.MeshStandardMaterial>(mat: T, u: Shared): T {
   mat.onBeforeCompile = (s) => {
     s.uniforms.uSnow = u.uSnow;
+    s.uniforms.uAmbient = u.uAmbient;
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying float vUst;')
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying float vUst;varying vec3 vYer,vDuz;',
+      )
       .replace(
         '#include <beginnormal_vertex>',
         `#include <beginnormal_vertex>
@@ -16,15 +20,43 @@ export function snowy<T extends THREE.MeshStandardMaterial>(mat: T, u: Shared): 
         #else
           vUst=normalize(mat3(modelMatrix)*objectNormal).y;
         #endif`,
+      )
+      .replace(
+        '#include <fog_vertex>',
+        `#include <fog_vertex>
+        vYer=position;vDuz=normalize(transformedNormal);`,
       );
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying float vUst;uniform float uSnow;',
+        `#include <common>\nvarying float vUst;varying vec3 vYer,vDuz;uniform float uSnow;uniform vec3 uAmbient;float ortu=0.;${NOISE}`,
       )
       .replace(
         '#include <map_fragment>',
-        '#include <map_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.91,1.),uSnow*smoothstep(.45,.7,vUst));',
+        `#include <map_fragment>
+        // Örtü yer yer incelir, altından yüzeyin kendisi görünür
+        ortu=uSnow*smoothstep(.45,.7,vUst)*smoothstep(.16,.34,vnoise(vYer.xz*1.9+vYer.y)*.7+vnoise(vYer.xz*6.3)*.3);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.89,.97)*(.93+.07*vnoise(vYer.xz*3.1)),ortu);`,
+      )
+      // Karın altında kiremidin pürüzü değil, rüzgârın yumuşak dalgası var
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        if(ortu>.01){
+          vec2 q=vYer.xz*.9;float o=fbm(q);
+          vec2 eg=vec2(fbm(q+vec2(.15,0.))-o,fbm(q+vec2(0.,.15))-o)*-1.5;
+          vec3 kar=normalize(normalize(vDuz)*faceDirection+(viewMatrix*vec4(eg.x,0.,eg.y,0.)).xyz);
+          normal=normalize(mix(normal,kar,ortu));
+        }`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,1.,ortu);',
+      )
+      // Kar göğün ışığını içinde dağıtır, gölgede bile solgun parlar
+      .replace(
+        '#include <opaque_fragment>',
+        'outgoingLight+=ortu*uAmbient*.13;\n#include <opaque_fragment>',
       );
   };
   return mat;
@@ -91,8 +123,9 @@ function planks(hue = 26, light = 25) {
   });
 }
 function tiles() {
-  return canvasTexture(256, 256, (c) => {
+  return canvasTexture(512, 512, (c) => {
     const r = rng(21);
+    c.scale(2, 2);
     c.fillStyle = '#4a1c12';
     c.fillRect(0, 0, 256, 256);
     for (let row = 0; row < 6; row++)
@@ -455,44 +488,234 @@ export function createDock(u: Shared, wood: THREE.Material, glow: THREE.Texture)
   };
 }
 
+/** Kesme küfeki taşı: düzgün sıralar, ince derz */
+function ashlar() {
+  const t = canvasTexture(512, 512, (c) => {
+    const r = rng(83);
+    c.fillStyle = '#8f826c';
+    c.fillRect(0, 0, 512, 512);
+    for (let row = 0; row < 8; row++)
+      for (let i = -1; i < 5; i++) {
+        const x = i * 128 + (row % 2) * 64;
+        c.fillStyle = `hsl(${36 + r() * 8} ${18 + r() * 8}% ${66 + r() * 11}%)`;
+        c.fillRect(x + 1.5, row * 64 + 1.5, 125, 61);
+        for (let k = 0; k < 40; k++) {
+          c.fillStyle = `rgba(${r() < 0.6 ? '70,55,35' : '255,250,240'},${r() * 0.09})`;
+          c.fillRect(
+            x + 3 + r() * 115,
+            row * 64 + 3 + r() * 54,
+            2 + r() * 9,
+            1 + r() * 4,
+          );
+        }
+      }
+  });
+  t.repeat.set(0.3, 0.3);
+  return t;
+}
+/** Kurşun levha: kubbenin tepesine toplanan dikişler */
+function leadSheets() {
+  const t = canvasTexture(256, 256, (c) => {
+    const r = rng(97);
+    c.fillStyle = '#6f7c8b';
+    c.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 260; i++) {
+      c.fillStyle = `rgba(${r() < 0.5 ? '40,50,62' : '190,200,212'},${r() * 0.12})`;
+      c.fillRect(r() * 256, r() * 256, 3 + r() * 20, 6 + r() * 40);
+    }
+    c.fillStyle = 'rgba(28,36,48,.75)';
+    c.fillRect(0, 0, 9, 256);
+    c.fillStyle = 'rgba(205,214,226,.5)';
+    c.fillRect(9, 0, 7, 256);
+    c.fillStyle = 'rgba(28,36,48,.35)';
+    c.fillRect(0, 126, 256, 5);
+  });
+  t.repeat.set(28, 3);
+  return t;
+}
+
 /** Karşı kıyıda ışığı yanan küçük cami */
-export function createMosque(glow: THREE.Texture) {
+export function createMosque(u: Shared, glow: THREE.Texture) {
   const g = new THREE.Group();
-  const walls = new THREE.MeshStandardMaterial({ color: 0xb9ab94, roughness: 0.9 });
-  const lead = new THREE.MeshStandardMaterial({ color: 0x5d6a78, roughness: 0.6 });
+  const walls = snowy(
+    new THREE.MeshStandardMaterial({
+      map: ashlar(),
+      roughness: 0.92,
+      emissive: 0xff9a4a,
+      emissiveIntensity: 0,
+    }),
+    u,
+  );
+  const lead = snowy(
+    new THREE.MeshStandardMaterial({
+      map: leadSheets(),
+      roughness: 0.55,
+      metalness: 0.15,
+    }),
+    u,
+  );
+  const gold = new THREE.MeshStandardMaterial({
+    color: 0xe0a63a,
+    roughness: 0.35,
+    metalness: 0.6,
+    emissive: 0x4a2c06,
+  });
   const lit = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.5, 0.6) });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x3a2b20, roughness: 0.8 });
   const add = (geo: THREE.BufferGeometry[], m: THREE.Material) =>
-    g.add(new THREE.Mesh(mergeGeometries(geo.map((x) => x.toNonIndexed())), m));
+    g.add(
+      new THREE.Mesh(
+        mergeGeometries(geo.map((x) => (x.index ? x.toNonIndexed() : x))),
+        m,
+      ),
+    );
+
+  /** Taş dokusu metreye göre dönsün diye silindirin çevresi kadar tekrarlanır */
+  const drum = (
+    r1: number,
+    r2: number,
+    h: number,
+    n: number,
+    x: number,
+    y: number,
+    z: number,
+  ) => {
+    const c = new THREE.CylinderGeometry(r1, r2, h, n);
+    const uv = c.attributes.uv;
+    for (let i = 0; i < uv.count; i++)
+      uv.setXY(i, uv.getX(i) * r2 * 6.28, uv.getY(i) * h);
+    return c.translate(x, y, z);
+  };
+  const dome = (r: number, x: number, y: number, z: number, n = 32) =>
+    new THREE.SphereGeometry(r, n, 14, 0, Math.PI * 2, 0, Math.PI / 2)
+      .scale(1, 0.94, 1)
+      .translate(x, y, z);
+  /** Sivri kemerli açıklık */
+  const arch = (w: number, h: number) => {
+    const sh = new THREE.Shape();
+    const k = h - w * 0.62;
+    sh.moveTo(-w / 2, 0);
+    sh.lineTo(-w / 2, k);
+    sh.quadraticCurveTo(-w / 2, k + w * 0.42, 0, h);
+    sh.quadraticCurveTo(w / 2, k + w * 0.42, w / 2, k);
+    sh.lineTo(w / 2, 0);
+    return new THREE.ShapeGeometry(sh, 6);
+  };
+  /** Kubbe ve minare tepesindeki alem: küreler ve hilal */
+  const finial = (x: number, y: number, z: number, k: number) => [
+    new THREE.CylinderGeometry(0.05 * k, 0.09 * k, 1.1 * k, 8).translate(
+      x,
+      y + 0.5 * k,
+      z,
+    ),
+    new THREE.SphereGeometry(0.2 * k, 12, 8).translate(x, y + 0.3 * k, z),
+    new THREE.SphereGeometry(0.13 * k, 12, 8).translate(x, y + 0.72 * k, z),
+    new THREE.TorusGeometry(0.26 * k, 0.055 * k, 6, 20, Math.PI * 1.55)
+      .rotateZ(Math.PI * 0.725)
+      .translate(x, y + 1.32 * k, z),
+  ];
+
+  const MX = 6.6;
+  const MZ = 1;
+  const FRONT = 7.2;
+  const columns = [-4.1, -1.4, 1.4, 4.1];
+  // Son cemaat yeri: kemerlerin arası oyulmuş tek duvar
+  const arcade = new THREE.Shape();
+  arcade.moveTo(-4.6, 0);
+  arcade.lineTo(-4.6, 4.1);
+  arcade.lineTo(4.6, 4.1);
+  arcade.lineTo(4.6, 0);
+  arcade.lineTo(4.6, 0);
+  for (let i = 2; i >= 0; i--) {
+    const l = columns[i] + 0.22;
+    const r = columns[i + 1] - 0.22;
+    const m = (l + r) / 2;
+    arcade.lineTo(r, 0);
+    arcade.lineTo(r, 2.1);
+    arcade.quadraticCurveTo(r, 3.05, m, 3.5);
+    arcade.quadraticCurveTo(l, 3.05, l, 2.1);
+    arcade.lineTo(l, 0);
+  }
+  const porch = new THREE.ExtrudeGeometry(arcade, {
+    depth: 0.4,
+    bevelEnabled: false,
+  }).translate(0, 0, FRONT - 0.4);
+
   add(
     [
-      new THREE.BoxGeometry(9, 5.5, 9).translate(0, 2.7, 0),
-      new THREE.CylinderGeometry(3.9, 4, 1.4, 20).translate(0, 6, 0),
-      new THREE.CylinderGeometry(0.85, 0.95, 15, 12).translate(6.6, 7, 1),
-      new THREE.CylinderGeometry(1.3, 1, 0.5, 12).translate(6.6, 13, 1),
-      new THREE.CylinderGeometry(0.62, 0.62, 3, 12).translate(6.6, 15, 1),
+      box(9, 5.5, 9, 0, 2.7, 0),
+      box(9.4, 0.28, 9.4, 0, 5.5, 0),
+      box(10, 2.4, 12.6, 0, -0.95, 1.4),
+      drum(4.1, 4.2, 1.5, 12, 0, 6.35, 0),
+      drum(4.28, 4.28, 0.2, 24, 0, 7.12, 0),
+      porch,
+      box(9.4, 0.24, 2.9, 0, 4.2, 5.85),
+      ...[-1, 1].flatMap((sx) =>
+        [-1, 1].map((sz) => drum(0.62, 0.7, 1.2, 8, sx * 3.75, 6.2, sz * 3.75)),
+      ),
+      // Minare: kaide, pabuç, gövde, mukarnaslı şerefe, petek
+      box(2.3, 5, 2.3, MX, 2.4, MZ),
+      drum(0.85, 1.25, 1.3, 12, MX, 5.5, MZ),
+      drum(0.76, 0.85, 7.4, 16, MX, 9.8, MZ),
+      drum(0.98, 0.78, 0.35, 16, MX, 13.1, MZ),
+      drum(1.2, 0.98, 0.3, 16, MX, 13.42, MZ),
+      drum(1.42, 1.2, 0.28, 16, MX, 13.7, MZ),
+      drum(0.6, 0.62, 3, 16, MX, 15.4, MZ),
+      drum(0.74, 0.62, 0.22, 16, MX, 16.9, MZ),
     ],
     walls,
   );
-  add(
-    [
-      new THREE.SphereGeometry(3.9, 24, 12, 0, 6.3, 0, Math.PI / 2).translate(0, 6.6, 0),
-      new THREE.ConeGeometry(0.85, 4, 12).translate(6.6, 18.4, 1),
-    ],
-    lead,
+  // Şerefe korkuluğu
+  g.add(
+    new THREE.Mesh(
+      new THREE.CylinderGeometry(1.42, 1.42, 0.62, 16, 1, true).translate(MX, 14.14, MZ),
+      Object.assign(walls.clone(), {
+        side: THREE.DoubleSide,
+        onBeforeCompile: walls.onBeforeCompile,
+      }),
+    ),
   );
   add(
     [
-      ...[-2.7, 0, 2.7].map((x) =>
-        new THREE.BoxGeometry(0.8, 2.1, 0.1).translate(x, 2.4, 4.55),
+      dome(3.95, 0, 7.2, 0, 40),
+      ...[-2.75, 0, 2.75].map((x) => dome(1.2, x, 4.3, 5.85, 24)),
+      ...[-1, 1].flatMap((sx) =>
+        [-1, 1].map((sz) => dome(0.66, sx * 3.75, 6.8, sz * 3.75, 12)),
       ),
-      new THREE.CylinderGeometry(1.34, 1.34, 0.16, 12).translate(6.6, 13.45, 1),
+      new THREE.ConeGeometry(0.8, 4.2, 16).translate(MX, 19.05, MZ),
+    ],
+    lead,
+  );
+  add([...finial(0, 10.8, 0, 1.3), ...finial(MX, 21, MZ, 1)], gold);
+  add([arch(1.7, 3).translate(0, 0.25, 4.56)], dark);
+  add(
+    [
+      ...[-2.75, 2.75].map((x) => arch(1.05, 2.3).translate(x, 0.9, 4.56)),
+      arch(1.1, 0.75).translate(0, 3.35, 4.57),
+      // Kasnağın pencereleri
+      ...Array.from({ length: 12 }, (_, i) => {
+        const a = ((i + 0.5) / 12) * Math.PI * 2;
+        return arch(0.52, 0.95).translate(0, 5.85, 4.07).rotateY(a);
+      }),
+      ...[-2.4, 2.4].flatMap((z) =>
+        [-1, 1].map((sx) =>
+          arch(1, 2.2)
+            .translate(0, 1.6, 4.56)
+            .rotateY((sx * Math.PI) / 2)
+            .translate(0, 0, z),
+        ),
+      ),
+      // Kandil gecesi şerefede yanan ışık halkası
+      new THREE.TorusGeometry(1.44, 0.05, 6, 32)
+        .rotateX(Math.PI / 2)
+        .translate(MX, 14.46, MZ),
     ],
     lit,
   );
   const halos: THREE.SpriteMaterial[] = [];
   for (const [x, y, s] of [
-    [6.6, 13.6, 9],
-    [0, 2.6, 15],
+    [6.6, 14.4, 8],
+    [0, 2.6, 13],
   ]) {
     const halo = new THREE.Sprite(
       new THREE.SpriteMaterial({
@@ -503,7 +726,7 @@ export function createMosque(glow: THREE.Texture) {
         opacity: 0.4,
       }),
     );
-    halo.position.set(x, y, 5);
+    halo.position.set(x, y, x ? 2.6 : 7.6);
     halo.scale.setScalar(s);
     halos.push(halo.material);
     g.add(halo);
@@ -517,7 +740,8 @@ export function createMosque(glow: THREE.Texture) {
     /** Gündüz pencereleri söner */
     light(on: number) {
       lit.color.copy(day).lerp(warm, on);
-      for (const h of halos) h.opacity = 0.4 * on;
+      for (const h of halos) h.opacity = 0.34 * on;
+      walls.emissiveIntensity = 0.05 * on;
     },
   };
 }

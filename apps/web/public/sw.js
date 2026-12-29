@@ -1,5 +1,5 @@
 // Yalnızca bağlantı yokken gösterilecek sayfayı saklar. Kişisel veri ve API yanıtı saklanmaz.
-const CACHE = 'hayalhanem-1';
+const CACHE = 'hayalhanem-2';
 const OFFLINE = '/cevrimdisi.html';
 
 self.addEventListener('install', (e) => {

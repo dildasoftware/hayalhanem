@@ -152,7 +152,10 @@ export default function Breathing() {
             <p className="mt-8" aria-hidden="true">
               {left === 1 ? 'Son nefes' : `${left} nefes kaldı`}
             </p>
-            <button onClick={stop} className="mt-4 rounded-md bg-gece px-5 py-2 hover:bg-murekkep">
+            <button
+              onClick={stop}
+              className="mt-4 rounded-md bg-gece px-5 py-2 hover:bg-murekkep"
+            >
               Bitir
             </button>
           </>

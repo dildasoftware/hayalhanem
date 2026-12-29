@@ -212,7 +212,7 @@ export async function createWorld(
   house.updateMatrixWorld();
   const smoke = createSmoke(u, house.localToWorld(new THREE.Vector3(-2.5, 9.4, -1)));
   const birds = createBirds(u, small ? 9 : 16);
-  const { mosque, light: mosqueLight } = createMosque(glow);
+  const { mosque, light: mosqueLight } = createMosque(u, glow);
   const {
     dock,
     lamp,
@@ -516,7 +516,9 @@ export async function createWorld(
     composer.addPass(new OutputPass());
     composer.addPass(grade);
   }
-  let ratio = Math.min(window.devicePixelRatio || 1, small ? 1.75 : 1.5);
+  /** Ekranın gerçek keskinliği; bundan başlanır, cihaz zorlanırsa inilir, rahatlayınca çıkılır */
+  const sharp = Math.min(Math.max(window.devicePixelRatio || 1, small ? 1 : 1.25), 2);
+  let ratio = sharp;
   const resize = () => {
     const w = canvas.clientWidth || 1;
     const h = canvas.clientHeight || 1;
@@ -630,8 +632,42 @@ export async function createWorld(
 
   let raf = 0;
   let last = 0;
-  let slow = 0;
-  let frames = 0;
+  const spans: number[] = [];
+  let calm = 0;
+  /** Son düşüşten önceki kare süresi ve en son tutmayan çözünürlük */
+  let before = 0;
+  let ceiling = Infinity;
+  const pace = (dt: number) => {
+    spans.push(dt);
+    if (spans.length < 45) return;
+    // Ortanca: sahne kurulurken takılan birkaç kare hüküm verdirmez
+    const span = spans.sort((a, b) => a - b)[22];
+    spans.length = 0;
+    if (span > 0.085) return api.onWeak?.();
+    if (before && span > before * 0.92) {
+      // Küçültmek işe yaramadı: yavaşlık ekran kartından değil (pil tasarrufu, 30 Hz)
+      ratio = sharp;
+      ceiling = 0;
+      before = 0;
+      return resize();
+    }
+    before = 0;
+    if (ceiling === 0) return;
+    if (span > 0.027 && ratio > 0.75) {
+      before = span;
+      ceiling = ratio;
+      ratio = Math.max(0.75, ratio * 0.84);
+      calm = 0;
+      return resize();
+    }
+    calm = span < 0.019 ? calm + 1 : 0;
+    const next = Math.min(sharp, ratio * 1.12);
+    if (calm >= 6 && next > ratio && next < ceiling) {
+      ratio = next;
+      calm = 0;
+      resize();
+    }
+  };
   const loop = (t: number) => {
     raf = requestAnimationFrame(loop);
     // Karenin zaman damgası start() anından eski olabilir; eksi süre renkleri bozar
@@ -639,16 +675,7 @@ export async function createWorld(
     last = t;
     update(dt);
     draw();
-    // Zorlanan cihazda çözünürlüğü kademeli düşür
-    if (++frames > 20) slow = lerp(slow, dt, 0.06);
-    if (slow > 0.03 && ratio > 0.7) {
-      ratio = Math.max(0.7, ratio * 0.8);
-      slow = 0;
-      frames = 0;
-      resize();
-    } else if (slow > 0.085 && frames > 60) {
-      api.onWeak?.();
-    }
+    pace(dt);
   };
 
   resize();

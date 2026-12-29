@@ -122,7 +122,7 @@ export function createSky(u: Shared, moonMap: THREE.Texture, glow: THREE.Texture
     uOpacity: { value: 1 },
   };
   const moon = new THREE.Mesh(
-    new THREE.SphereGeometry(34, 48, 32),
+    new THREE.SphereGeometry(34, 96, 64),
     new THREE.ShaderMaterial({
       uniforms: moonUniforms,
       transparent: true,
@@ -134,7 +134,7 @@ export function createSky(u: Shared, moonMap: THREE.Texture, glow: THREE.Texture
         void main(){
           float l=smoothstep(-.06,.32,dot(normalize(vN),uSun));
           vec3 t=texture2D(map,vUv).rgb;t=pow(t,vec3(1.15));
-          gl_FragColor=vec4(t*vec3(1.,.95,.86)*(l*2.6+.012),uOpacity*max(l,.25));
+          gl_FragColor=vec4(t*vec3(1.,.95,.86)*(l*2.6+.012),uOpacity*max(l,.1));
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,

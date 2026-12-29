@@ -133,6 +133,8 @@ export type MoodKey =
 export interface Mood {
   key: MoodKey;
   label: string;
+  /** Seçince gölün göğü bu saate döner */
+  sky: 'gece' | 'seher' | 'gunduz' | 'aksam';
   /** Seçince ilk okunan cümle */
   opening: string;
   passages: Passage[];
@@ -147,6 +149,7 @@ const BREATHE = { href: '/nefes', label: 'Göl kenarında iki dakika nefes al' }
 export const MOODS: Mood[] = [
   {
     key: 'yorgun',
+    sky: 'aksam',
     label: 'Yorgunum',
     opening: 'Bugün her şeyi bitirmek zorunda değilsin.',
     passages: [p.insirah, p.genislik, p.yuk],
@@ -155,6 +158,7 @@ export const MOODS: Mood[] = [
   },
   {
     key: 'kaygili',
+    sky: 'gece',
     label: 'Kaygılıyım',
     opening: 'Önce bir nefes al. Sonra tek tek bakarız.',
     passages: [p.huzur, p.yeter, p.yunus],
@@ -163,6 +167,7 @@ export const MOODS: Mood[] = [
   },
   {
     key: 'uzgun',
+    sky: 'gece',
     label: 'Üzgünüm',
     opening: 'Üzülmek ayıp değil. Acele etme.',
     passages: [p.yakin, p.rahmet, p.kehf],
@@ -171,6 +176,7 @@ export const MOODS: Mood[] = [
   },
   {
     key: 'ozlem',
+    sky: 'aksam',
     label: 'Özlüyorum',
     opening: 'Özlediğin kadar sevmişsin.',
     passages: [p.zekeriya, p.yakin, p.huzur],
@@ -179,6 +185,7 @@ export const MOODS: Mood[] = [
   },
   {
     key: 'kizgin',
+    sky: 'aksam',
     label: 'Kızgınım',
     opening: 'Kızgınlığını burada kimseyi kırmadan yazabilirsin.',
     passages: [p.beraber, p.genislik, p.sabir],
@@ -187,6 +194,7 @@ export const MOODS: Mood[] = [
   },
   {
     key: 'kararsiz',
+    sky: 'seher',
     label: 'Kararsızım',
     opening: 'Hemen karar vermen gerekmiyor.',
     passages: [p.istisare, p.hayir, p.kehf],
@@ -195,6 +203,7 @@ export const MOODS: Mood[] = [
   },
   {
     key: 'sukur',
+    sky: 'gunduz',
     label: 'Şükür doluyum',
     opening: 'Ne güzel. Bu günü sakla.',
     passages: [p.sukur, p.nimet, p.iyilik],
@@ -203,6 +212,7 @@ export const MOODS: Mood[] = [
   },
   {
     key: 'umutlu',
+    sky: 'seher',
     label: 'Umutluyum',
     opening: 'Bu hissi gelecekteki sana da bırakalım.',
     passages: [p.cevap, p.devamli, p.zenginlik],

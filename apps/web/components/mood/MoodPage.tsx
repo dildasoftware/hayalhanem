@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useReducedMotion } from 'framer-motion';
 import { daysBetween, MOODS, type Mood } from '@hayalhanem/shared';
 import { createJournalEntry } from '../../lib/api';
 import { todayIstanbul } from '../../lib/date';
 import EntryForm from '../journal/EntryForm';
+import World from '../world/World';
 
 const HARD = 'zor';
 
@@ -25,28 +27,62 @@ export default function MoodPage() {
     setPicked(key);
   };
 
-  return (
-    <div className="sayfa max-w-4xl pb-24 pt-32">
-      <h1 className="text-baslik">Bugün nasılsın?</h1>
-      <p className="mt-3 max-w-2xl text-xl">
-        En yakın olanı seç. Hangisini seçtiğini kaydetmiyoruz.
-      </p>
-      <div className="mt-7 flex flex-wrap gap-3 text-xl">
-        {[...MOODS, { key: HARD, label: 'Çok zorlanıyorum' }].map((m) => (
-          <button
-            key={m.key}
-            aria-pressed={picked === m.key}
-            onClick={() => pick(m.key)}
-            className="rounded-md bg-kagit px-4 py-2 transition-colors hover:bg-safran-acik aria-pressed:bg-murekkep aria-pressed:font-bold aria-pressed:text-white"
-          >
-            {m.label}
-          </button>
-        ))}
-      </div>
+  const answer = useRef<HTMLDivElement>(null);
+  const reduced = useReducedMotion();
+  const choose = (key: string) => {
+    pick(key);
+    // Gök değişirken cevabın başı da görünsün diye yalnızca yarım ekran kaydırılır
+    requestAnimationFrame(() => {
+      const top = answer.current!.getBoundingClientRect().top - innerHeight * 0.45;
+      if (top > 0) scrollBy({ top, behavior: reduced ? 'auto' : 'smooth' });
+    });
+  };
 
-      {mood && <Answer key={mood.key} mood={mood} />}
-      {picked === HARD && <Support />}
-    </div>
+  return (
+    <>
+      <section className="gece relative overflow-hidden bg-gece text-white">
+        <World view="gok" hour={picked === HARD ? 'seher' : mood?.sky} />
+        <div className="perde pointer-events-none absolute inset-0" />
+        <div className="sayfa relative flex min-h-[78svh] flex-col justify-center pb-28 pt-28 md:pb-32">
+          <h1 className="text-dev">Bugün nasılsın?</h1>
+          <p className="mt-4 max-w-md text-xl">
+            En yakın olanı seç, gök de sana uysun. Seçimini kaydetmiyoruz.
+          </p>
+          <div className="mt-8 flex max-w-xl flex-wrap gap-x-3 gap-y-3 text-xl">
+            {[...MOODS, { key: HARD, label: 'Çok zorlanıyorum' }].map((m) => (
+              <button
+                key={m.key}
+                aria-pressed={picked === m.key}
+                onClick={() => choose(m.key)}
+                className="rounded-full border-2 border-white/35 bg-gece/55 px-5 py-2 backdrop-blur-sm transition-colors hover:border-safran aria-pressed:border-safran aria-pressed:bg-safran aria-pressed:font-bold aria-pressed:text-murekkep aria-pressed:[text-shadow:none]"
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Cevap, manzaranın önüne konmuş bir kâğıt gibi durur */}
+      <div ref={answer} className="sayfa relative pb-24">
+        <div className="-mt-16 max-w-4xl bg-kagit px-5 py-10 md:-mt-20 md:px-12 md:py-14">
+          {mood ? (
+            <Answer key={mood.key} mood={mood} />
+          ) : picked === HARD ? (
+            <Support />
+          ) : (
+            <p className="max-w-xl text-xl">
+              Seçince burada sana uygun bir ayet, hadis ya da dua ve içini dökmen için bir
+              soru göreceksin. Yazmak istemezsen{' '}
+              <Link href="/nefes" className="bag">
+                göl kenarında iki dakika soluklan
+              </Link>
+              .
+            </p>
+          )}
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -64,18 +100,22 @@ function Answer({ mood }: { mood: Mood }) {
   const passage = passages[index];
 
   return (
-    <section aria-label={mood.label} className="mt-12">
+    <section aria-label={mood.label}>
       <p className="text-ara">{mood.opening}</p>
 
-      <figure className="mt-6 bg-cini px-6 py-8 text-white md:px-10 md:py-10">
+      <figure className="-mx-5 mt-7 bg-cini px-5 py-10 text-white md:-mx-12 md:px-12 md:py-12">
         <div aria-live="polite">
           <blockquote>
             {passage.arabic && (
-              <p lang="ar" dir="rtl" className="font-arapca text-3xl leading-[2]">
+              <p
+                lang="ar"
+                dir="rtl"
+                className="font-arapca text-4xl leading-[2] md:text-5xl md:leading-[2]"
+              >
                 {passage.arabic}
               </p>
             )}
-            <p className="mt-4 max-w-2xl text-2xl">{passage.text}</p>
+            <p className="mt-5 max-w-2xl text-2xl md:text-3xl">{passage.text}</p>
           </blockquote>
           <figcaption className="mt-3 text-lg">{passage.source}</figcaption>
         </div>
@@ -132,7 +172,7 @@ function Answer({ mood }: { mood: Mood }) {
 /** Zor durumda ayet ya da yazı ödevi verilmez; önce gerçek bir insana ulaşmak kolaylaştırılır. */
 function Support() {
   return (
-    <section aria-label="Destek" className="mt-12 max-w-2xl space-y-5 text-xl">
+    <section aria-label="Destek" className="max-w-2xl space-y-5 text-xl">
       <p className="text-ara">
         Bunu söylemen iyi oldu. Tek başına taşımak zorunda değilsin.
       </p>

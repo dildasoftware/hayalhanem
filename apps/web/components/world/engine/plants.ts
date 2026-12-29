@@ -72,6 +72,8 @@ export function treeMaterials(
   const leaf = new THREE.MeshLambertMaterial({
     map: maps.leaf,
     alphaTest: 0.32,
+    // Yaprak kenarı kırık değil yumuşak: saydamlık örnek sayısına çevrilir
+    alphaToCoverage: true,
     side: THREE.DoubleSide,
   });
   // İki türün gölgelendiricisi farklı; three aynı işlevi görüp tek program üretmesin
@@ -98,14 +100,22 @@ export function treeMaterials(
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nuniform float uSnow,uAutumn,uSpring,uTime;uniform vec3 uKey,uFog,uKeyDir;varying vec3 vL,vWp;varying float vId,vBloom;${HAZE}`,
+        `#include <common>\nuniform float uSnow,uAutumn,uSpring,uTime;uniform vec3 uKey,uFog,uKeyDir;varying vec3 vL,vWp;varying float vId,vBloom;${NOISE}${HAZE}`,
       )
       .replace(
         '#include <map_fragment>',
         kind === 'ladin'
           ? `#include <map_fragment>
              diffuseColor.rgb*=vec3(.62,.86,.72)*(.62+vId*.5)*(.55+.6*smoothstep(.02,.2,length(vL.xz)));
-             diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.9,1.),uSnow*smoothstep(.45,1.1,vId+length(vL.xz)*1.2)*.62);`
+             if(uSnow>.01){
+               // Kar dal katlarının üstünde öbek öbek durur, aralarından iğneler görünür
+               float igne=dot(diffuseColor.rgb,vec3(.4,.5,.1));
+               vec2 q=vec2(atan(vL.x,vL.z)*2.6,vWp.y*1.15-length(vL.xz)*9.);
+               float obek=vnoise(q*1.3)*.6+vnoise(q*3.7+vId*3.)*.4;
+               float uc=smoothstep(.03,.2,length(vL.xz));
+               float kar=uSnow*smoothstep(.42,.72,obek+igne*1.4)*(.35+.65*uc);
+               diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.7,.78,.9)*(.62+igne*3.2),kar*.72);
+             }`
           : `#include <map_fragment>
              // Hayal ağacı kışın seyrelir ama hiç çıplak kalmaz
              if(vId<uSnow*.3*(1.-vBloom))discard;
@@ -238,6 +248,7 @@ export function createForest(u: Shared, atlas: THREE.Texture, count: number) {
     new THREE.ShaderMaterial({
       uniforms: { ...u, map: { value: atlas } },
       side: THREE.DoubleSide,
+      alphaToCoverage: true,
       vertexShader: /* glsl */ `
         attribute vec3 aAt,aInfo;uniform float uTime;varying vec2 vUv;varying vec3 vW;varying float vS,vY,vYan;uniform vec3 uKeyDir;
         void main(){
@@ -254,14 +265,14 @@ export function createForest(u: Shared, atlas: THREE.Texture, count: number) {
         varying vec2 vUv;varying vec3 vW;varying float vS,vY,vYan;
         ${NOISE}${HAZE}
         void main(){
-          vec4 t=texture2D(map,vUv);if(t.a<.42)discard;
+          vec4 t=texture2D(map,vUv);float kenar=smoothstep(.36,.36+max(fwidth(t.a),.08),t.a);if(kenar<=0.)discard;
           float l=dot(t.rgb,vec3(.33));
           vec3 c=t.rgb*vec3(.5,.74,.62)*(.6+vS*.6);
           c=mix(c,vec3(1.,.55,.14)*l*1.5,uAutumn*step(.72,vS));
           c=mix(c,vec3(.82,.89,1.),uSnow*smoothstep(.06,.2,l+(vnoise(vW.xy*1.7+vW.z)-.5)*.16)*.85);
           float yan=smoothstep(-.5,.9,vYan);
           vec3 isik=uAmbient*(.32+vY*.62)+uKey*(.05+(.1+.3*vY)*yan+.06*vY);
-          gl_FragColor=vec4(haze(c*isik,vW,uFog),1.);
+          gl_FragColor=vec4(haze(c*isik,vW,uFog),kenar);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -330,7 +341,8 @@ export function createGrass(u: Shared, count: number, gardenCount: number) {
         attribute vec3 aAt,aInfo;uniform float uTime,uSnow;varying float vT,vR;varying vec3 vW,vN;
         ${NOISE}
         void main(){
-          float t=position.y;float h=aInfo.x*mix(1.,.62,uSnow);
+          // Kışın otların çoğu karın altında kalır, tek tük kuru sap çıkar
+          float t=position.y;float h=aInfo.x*mix(1.,step(.8,fract(aInfo.z*7.31))*.85,uSnow);
           float c=cos(aInfo.y),s=sin(aInfo.y);
           vec3 sag=vec3(c,0.,s),on=vec3(-s,0.,c);
           // Rüzgâr dalga dalga geçer
@@ -341,6 +353,8 @@ export function createGrass(u: Shared, count: number, gardenCount: number) {
           p.x+=es*bend*h*.75;p.z+=es*bend*h*.2;p.y-=abs(es)*bend*h*.16;
           vW=aAt+p;vT=t;vR=aInfo.z;vN=normalize(on+vec3(0.,.6,0.));
           gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);
+          // Karın altında kalan ot hiç çizilmez; sıfır boylu üçgen parlak leke bırakıyordu
+          if(h<.02)gl_Position=vec4(2.,2.,2.,1.);
         }`,
       fragmentShader: /* glsl */ `
         uniform vec3 uKey,uAmbient,uFog,uKeyDir,uLampAt;uniform float uSnow,uAutumn,uSpring,uLampOn;
@@ -350,7 +364,8 @@ export function createGrass(u: Shared, count: number, gardenCount: number) {
           vec3 dip=vec3(.018,.032,.014),uc=mix(vec3(.11,.19,.05),vec3(.22,.24,.08),vR);
           uc=mix(uc,vec3(.36,.23,.07),uAutumn*.8);
           vec3 c=mix(dip,uc,vT);
-          c=mix(c,vec3(.8,.87,.98),uSnow*smoothstep(.25,.9,vT+vR*.3)*.8);
+          c=mix(c,mix(vec3(.13,.095,.05),vec3(.3,.24,.15),vT)*(.7+vR*.6),uSnow);
+          c=mix(c,vec3(.75,.82,.92),uSnow*smoothstep(.72,1.,vT)*.55);
           vec3 V=normalize(vW-cameraPosition);
           float arka=pow(max(dot(V,uKeyDir),0.),3.);
           vec3 L=uAmbient*(.35+.75*vT)+uKey*(.16+.34*max(dot(vN,uKeyDir),0.)+arka*1.15*vT);

@@ -73,7 +73,7 @@ export function createWater(
     textureHeight: size,
     color: 0x0c2430,
     clipBias: 0.002,
-    multisample: 0,
+    multisample: size > 512 ? 4 : 0,
     shader,
   });
   water.rotation.x = -Math.PI / 2;

@@ -88,6 +88,9 @@ npm run test         # API (Jest) + veritabanı şeması (node:test, PGlite)
   - `World` saati `<html data-saat>` olarak yazar; `.perde` ve `.ortu` gündüz buna göre açılır.
   - Mevsim, saat ve ay gerçektir: `useNow`, `lib/seasons.ts`, `lib/moon.ts`. Işık renkleri `engine/looks.ts`, kamera noktaları `createWorld.ts` içindeki `WIDE`/`TALL`.
   - Ağaçlar `public/dunya/*.bin`: @dgreenheck/ez-tree (MIT) ile üretilip sıkıştırıldı. Dokular three.js örneklerinden (MIT); ay yüzeyi NASA kaynaklı.
+  - Çözünürlük `createWorld.ts` içindeki `pace()` ile ayarlanır: 45 karelik ortanca yavaşsa iner, rahatlayınca geri çıkar, inmek işe yaramıyorsa tam keskinliğe döner. Tek takılmaya bakıp düşürme.
+  - Yapraklar `alphaToCoverage` kullanır. Kar `snowy()` ile yüzeyin pürüzünü örter; gizlenen ot sıfır boylu bırakılmaz, ekran dışına atılır (parlak leke yapıyor).
+  - "Bugün nasılsın?" sayfasında her hâlin göğü `moods.ts` içindeki `sky`.
   - Three yalnızca dinamik `import` ile yüklenir; ilk sayfa paketine sokma. Yeni geometri eklerken telefonda `small` dalını da düşün.
   - Renkler: `gece`/`lapis` gök, `ay` sayfa zemini, `kagit` yazı yüzeyi, `murekkep` metin, `lal` yalnızca ana eylem ve mühür, `cini` bağlantı/tamamlanan, `safran` ışık ve gerçekleşen hayal
   - Yazı: `font-display` Rakkas, `font-sans` Alegreya Sans, `font-arapca` Amiri (paketten yüklenir, Google Fonts'a istek yok)
