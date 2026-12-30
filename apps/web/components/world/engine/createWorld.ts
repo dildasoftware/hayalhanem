@@ -801,15 +801,21 @@ export async function createWorld(
     g.deleteSync(mark);
   };
 
-  /** Kartı üç kareyle tartar: yavaşsa sayfa takılarak değil, hafif düzeyde açılır */
+  /**
+   * Kartı birkaç kareyle tartar; dizüstünde kart uykudan yavaş uyandığı için ortalama değil
+   * en iyi kare sayılır. Yavaşsa sayfa takılarak değil, hafif düzeyde açılır */
   const weigh = async () => {
     update(0.016, true);
     draw();
     await finished();
-    const from = performance.now();
-    for (let i = 0; i < 3; i++) draw();
-    await finished();
-    cost = (performance.now() - from) / 3;
+    const until = performance.now() + 450;
+    cost = Infinity;
+    while (cost > 11 && performance.now() < until) {
+      const from = performance.now();
+      draw();
+      await finished();
+      cost = Math.min(cost, performance.now() - from);
+    }
     if (document.hidden || cost < 13) return;
     // Hafif düzey yükü yarıya yakın azaltır, gerisi çözünürlükten gelir
     const need = 13 / (cost * 0.6);

@@ -88,7 +88,9 @@ npm run test         # API (Jest) + veritabanı şeması (node:test, PGlite)
   - `World` saati `<html data-saat>` olarak yazar; `.perde` ve `.ortu` gündüz buna göre açılır.
   - Mevsim, saat ve ay gerçektir: `useNow`, `lib/seasons.ts`, `lib/moon.ts`. Işık renkleri `engine/looks.ts`, kamera noktaları `createWorld.ts` içindeki `WIDE`/`TALL`.
   - Ağaçlar `public/dunya/*.bin`: @dgreenheck/ez-tree (MIT) ile üretilip sıkıştırıldı. Dokular three.js örneklerinden (MIT); ay yüzeyi NASA kaynaklı.
-  - Çözünürlük `createWorld.ts` içindeki `pace()` ile ayarlanır: 45 karelik ortanca yavaşsa iner, rahatlayınca geri çıkar, inmek işe yaramıyorsa tam keskinliğe döner. Tek takılmaya bakıp düşürme.
+  - Dünya sayfayı kilitlemeden kurulur: uzun döngüler `breathe()` ile ara verir, `warmUp()` programları arka planda derler ve nesneleri tek tek ekran kartına yükler, `weigh()` kartı tartıp başlangıç düzeyini seçer. Sahneye ağır bir şey eklersen bu düzeni bozma; ilk karede eşzamanlı derleme saniyelerce donma demektir.
+  - Kalite `SCALES` düzeyleriyle ayarlanır: 0 tam, 1 hafif yansıma ve yarı ot, sonrası çözünürlük. `pace()` 30 karelik ortancaya bakar, yavaşsa iner, rahatlayınca çıkar. 144 Hz ekranda iki karede bir çizilir.
+  - Zemin, su, dağ ve gök `renderOrder` ile en son çizilir (pahalı gölgelendiriciler yalnızca görünen yerde çalışsın).
   - Yapraklar `alphaToCoverage` kullanır. Kar `snowy()` ile yüzeyin pürüzünü örter; gizlenen ot sıfır boylu bırakılmaz, ekran dışına atılır (parlak leke yapıyor).
   - "Bugün nasılsın?" sayfasında her hâlin göğü `moods.ts` içindeki `sky`.
   - Three yalnızca dinamik `import` ile yüklenir; ilk sayfa paketine sokma. Yeni geometri eklerken telefonda `small` dalını da düşün.
