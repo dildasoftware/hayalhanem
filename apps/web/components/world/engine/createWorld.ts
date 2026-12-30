@@ -810,7 +810,7 @@ export async function createWorld(
     await finished();
     const until = performance.now() + 450;
     cost = Infinity;
-    while (cost > 11 && performance.now() < until) {
+    while (cost >= 13 && performance.now() < until) {
       const from = performance.now();
       draw();
       await finished();
