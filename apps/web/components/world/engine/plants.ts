@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { heightAt, HOUSE_AT, mountainAt } from './land';
-import { HAZE, NOISE, rng, type Shared } from './shared';
+import { breathe, HAZE, NOISE, rng, type Shared } from './shared';
 import { DETAIL_LAYER } from './water';
 
 export interface TreeModel {
@@ -283,11 +283,12 @@ export function createForest(u: Shared, atlas: THREE.Texture, count: number) {
 }
 
 /** Rüzgârda dalgalanan otlar; kıyıda ve evin önünde */
-export function createGrass(u: Shared, count: number, gardenCount: number) {
+export async function createGrass(u: Shared, count: number, gardenCount: number) {
   const r = rng(17);
   const at: number[] = [];
   const info: number[] = [];
   for (let guard = 0; at.length < count * 3 && guard < count * 8; guard++) {
+    if (guard % 1024 === 0) await breathe();
     const near = r() < 0.74;
     const x = near ? -13 + r() * 34 : -4 + r() * 34;
     const z = near ? 3.5 + Math.pow(r(), 0.8) * 11.5 : -34 + r() * 26;
@@ -307,6 +308,7 @@ export function createGrass(u: Shared, count: number, gardenCount: number) {
   }
   // Hayal bahçesinin çayırı: ağaçların dibi görünsün diye daha kısa
   for (let n = 0, guard = 0; n < gardenCount && guard < gardenCount * 6; guard++) {
+    if (guard % 1024 === 0) await breathe();
     const x = -35 + r() * 33;
     const z = -39 + r() * 22;
     const y = heightAt(x, z);
@@ -315,6 +317,17 @@ export function createGrass(u: Shared, count: number, gardenCount: number) {
     info.push(0.16 + Math.pow(r(), 2.4) * 0.38, r() * 6.28, r());
     n++;
   }
+  // Önce çiftler sonra tekler: yarısı çizilince her yer eşit seyrelir
+  const total = at.length / 3;
+  const mixed = (v: number[]) => {
+    const out = new Float32Array(v.length);
+    for (let i = 0; i < total; i++) {
+      const from =
+        (i < Math.ceil(total / 2) ? i * 2 : (i - Math.ceil(total / 2)) * 2 + 1) * 3;
+      out.set([v[from], v[from + 1], v[from + 2]], i * 3);
+    }
+    return out;
+  };
   const seg = 4;
   const pos: number[] = [];
   const idx: number[] = [];
@@ -327,9 +340,9 @@ export function createGrass(u: Shared, count: number, gardenCount: number) {
   const g = new THREE.InstancedBufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(idx);
-  g.setAttribute('aAt', new THREE.InstancedBufferAttribute(new Float32Array(at), 3));
-  g.setAttribute('aInfo', new THREE.InstancedBufferAttribute(new Float32Array(info), 3));
-  g.instanceCount = at.length / 3;
+  g.setAttribute('aAt', new THREE.InstancedBufferAttribute(mixed(at), 3));
+  g.setAttribute('aInfo', new THREE.InstancedBufferAttribute(mixed(info), 3));
+  g.instanceCount = total;
   const lampAt = { value: new THREE.Vector3() };
   const lampOn = { value: 1 };
   const mesh = new THREE.Mesh(
@@ -379,7 +392,11 @@ export function createGrass(u: Shared, count: number, gardenCount: number) {
   );
   mesh.frustumCulled = false;
   mesh.layers.set(DETAIL_LAYER);
-  return { mesh, lampAt, lampOn };
+  /** Zayıf ekran kartında otun yarısı çizilir */
+  const thin = (on: boolean) => {
+    g.instanceCount = on ? Math.ceil(total / 2) : total;
+  };
+  return { mesh, lampAt, lampOn, thin };
 }
 
 /** Baharda otların arasında laleler ve papatyalar */

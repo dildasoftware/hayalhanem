@@ -64,6 +64,14 @@ function openStage(
     canvas.className = 'block h-full w-full';
     // three ölçüyü yerleşimden okur; kurulurken de sayfada durmalı
     canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+    // Dosyalar kodu beklemeden, onunla aynı anda iner
+    for (const n of ['cimen', 'su', 'ay', 'igne', 'yaprak', 'kabuk', 'orman']) {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.src = `/dunya/${n}.webp`;
+    }
+    for (const n of ['ladin', 'mese'])
+      void fetch(`/dunya/${n}.bin`).catch(() => undefined);
     const { createWorld } = await import('./engine/createWorld');
     const engine = await createWorld(canvas, options);
     canvas.addEventListener('webglcontextlost', () => {

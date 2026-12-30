@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { HAZE, lerp, NOISE, noise, rng, smooth, type Shared } from './shared';
+import { breathe, HAZE, lerp, NOISE, noise, rng, smooth, type Shared } from './shared';
 
 export const HOUSE_AT = { x: 12, z: -18 };
 
@@ -91,7 +91,7 @@ const LAND_COLOR = /* glsl */ `
   diffuseColor.rgb=mix(taban,vec3(.8,.86,.95),kar);
 `;
 
-export function createLand(u: Shared, grass: THREE.Texture, detail: number) {
+export async function createLand(u: Shared, grass: THREE.Texture, detail: number) {
   const group = new THREE.Group();
 
   grass.wrapS = grass.wrapT = THREE.RepeatWrapping;
@@ -107,7 +107,10 @@ export function createLand(u: Shared, grass: THREE.Texture, detail: number) {
   );
   g.rotateX(-Math.PI / 2).translate(0, 0, -75);
   const p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) p.setY(i, heightAt(p.getX(i), p.getZ(i)));
+  for (let i = 0; i < p.count; i++) {
+    p.setY(i, heightAt(p.getX(i), p.getZ(i)));
+    if (i % 1024 === 0) await breathe();
+  }
   g.computeVertexNormals();
   const mat = new THREE.MeshStandardMaterial({ map: grass, roughness: 0.95 });
   mat.onBeforeCompile = (s) => {
@@ -151,6 +154,8 @@ export function createLand(u: Shared, grass: THREE.Texture, detail: number) {
   };
   const land = new THREE.Mesh(g, mat);
   land.receiveShadow = true;
+  // Pahalı yüzeyler en sona: önlerindeki ev, ağaç ve ot bittiğinde görünen yerleri boyanır
+  land.renderOrder = 5;
   group.add(land);
 
   const m = new THREE.PlaneGeometry(
@@ -161,7 +166,10 @@ export function createLand(u: Shared, grass: THREE.Texture, detail: number) {
   );
   m.rotateX(-Math.PI / 2).translate(0, 0, -500);
   const q = m.attributes.position;
-  for (let i = 0; i < q.count; i++) q.setY(i, mountainAt(q.getX(i), q.getZ(i)));
+  for (let i = 0; i < q.count; i++) {
+    q.setY(i, mountainAt(q.getX(i), q.getZ(i)));
+    if (i % 1024 === 0) await breathe();
+  }
   m.computeVertexNormals();
   const mountains = new THREE.Mesh(
     m,
@@ -193,20 +201,23 @@ export function createLand(u: Shared, grass: THREE.Texture, detail: number) {
         }`,
     }),
   );
+  mountains.renderOrder = 7;
   group.add(mountains);
   return group;
 }
 
 /** Suyun kıyıya yaklaştıkça sığlaştığını bilmesi için yükseklik haritası (x: -170..170, z: -190..40) */
-export function depthMap(): THREE.DataTexture {
+export async function depthMap(): Promise<THREE.DataTexture> {
   const w = 256;
   const h = 176;
   const data = new Uint8Array(w * h);
-  for (let j = 0; j < h; j++)
+  for (let j = 0; j < h; j++) {
+    await breathe();
     for (let i = 0; i < w; i++) {
       const y = heightAt(-170 + (i / (w - 1)) * 340, -190 + (j / (h - 1)) * 230);
       data[j * w + i] = Math.round(255 * Math.min(1, Math.max(0, (y + 1.4) / 1.4)));
     }
+  }
   const t = new THREE.DataTexture(data, w, h, THREE.RedFormat);
   t.magFilter = t.minFilter = THREE.LinearFilter;
   t.unpackAlignment = 1;

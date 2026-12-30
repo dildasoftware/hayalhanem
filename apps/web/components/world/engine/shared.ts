@@ -45,6 +45,22 @@ vec3 haze(vec3 col, vec3 wp, vec3 fogColor){
 }
 `;
 
+let rested = 0;
+/** Uzun kurulum işleri arada tarayıcıya söz verir; sayfa o sırada kaymaya ve tıklanmaya devam eder */
+export async function breathe(): Promise<void> {
+  if (performance.now() - rested < 8) return;
+  await new Promise<void>((done) => {
+    // setTimeout değil: arka plandaki sekmede saniyede bire düşer
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => {
+      port1.close();
+      done();
+    };
+    port2.postMessage(0);
+  });
+  rested = performance.now();
+}
+
 const fract = (v: number) => v - Math.floor(v);
 const hash = (x: number, y: number) =>
   fract(Math.sin(x * 127.1 + y * 311.7) * 43758.5453);

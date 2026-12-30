@@ -20,7 +20,7 @@ import {
   loadTree,
   spruceSpots,
 } from './plants';
-import { createUniforms, glowTexture, lerp, RIPPLES, smooth } from './shared';
+import { breathe, createUniforms, glowTexture, lerp, RIPPLES, smooth } from './shared';
 import { createSky } from './sky';
 import { createWater, DETAIL_LAYER } from './water';
 
@@ -134,6 +134,9 @@ const SEASON_ON = {
   guz: [0, 0, 0, 1],
 } as const;
 
+/** Kalite düzeylerinin çözünürlük payı */
+const SCALES = [1, 1, 0.84, 0.7, 0.58];
+
 export async function createWorld(
   canvas: HTMLCanvasElement,
   opts: WorldOptions,
@@ -155,6 +158,8 @@ export async function createWorld(
     renderer.forceContextLoss();
     throw new Error('Ekran kartı yok');
   }
+  // Hata denetimi derlemenin bitmesini bekletir; geliştirirken açık kalır
+  renderer.debug.checkShaderErrors = process.env.NODE_ENV !== 'production';
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
   renderer.shadowMap.enabled = true;
@@ -202,17 +207,20 @@ export async function createWorld(
   camera.layers.enable(DETAIL_LAYER);
 
   const sky = createSky(u, moonMap, glow);
-  const land = createLand(u, grassMap, small ? 0.6 : 1);
-  const depth = depthMap();
-  const water = createWater(u, waterMap, depth, small ? 384 : 1024);
+  const land = await createLand(u, grassMap, small ? 0.6 : 1);
+  const depth = await depthMap();
+  const { water, setLite } = createWater(u, waterMap, depth, small ? 384 : 1024);
   const rocks = createRocks(u, small ? 150 : 380);
+  await breathe();
   const { house, glassMat, lamps, wood } = createHouse(u);
   house.position.set(HOUSE_AT.x, 1.42, HOUSE_AT.z);
   house.rotation.y = -0.42;
   house.updateMatrixWorld();
   const smoke = createSmoke(u, house.localToWorld(new THREE.Vector3(-2.5, 9.4, -1)));
   const birds = createBirds(u, small ? 9 : 16);
+  await breathe();
   const { mosque, light: mosqueLight } = createMosque(u, glow);
+  await breathe();
   const {
     dock,
     lamp,
@@ -222,16 +230,21 @@ export async function createWorld(
   } = createDock(u, wood, glow);
   dock.position.set(5.4, 0, -12.2);
   dock.rotation.y = -0.3;
+  await breathe();
   const spruces = createTrees(
     u,
     spruce,
     { bark, leaf: needle },
     spruceSpots(small ? 9 : 24),
   );
+  await breathe();
   const garden = createGarden(u, oak, { bark, leaf }, glow);
+  await breathe();
   const forest = createForest(u, atlas, small ? 1500 : 3800);
-  const grass = createGrass(u, small ? 11000 : 40000, small ? 6000 : 20000);
+  await breathe();
+  const grass = await createGrass(u, small ? 11000 : 40000, small ? 6000 : 20000);
   const flowers = createFlowers(u, small ? 180 : 420);
+  await breathe();
   const air = createAir(u, small ? 500 : 1500);
   const mist = createMist(u, glow);
   const lanterns = createLanterns(glow);
@@ -509,19 +522,23 @@ export async function createWorld(
     type: THREE.HalfFloatType,
     samples: 4,
   });
+  const output = new OutputPass();
   const composer = small ? null : new EffectComposer(renderer, target);
   if (composer) {
     composer.addPass(new RenderPass(scene, camera));
     composer.addPass(bloom);
-    composer.addPass(new OutputPass());
+    composer.addPass(output);
     composer.addPass(grade);
   }
-  /** Ekranın gerçek keskinliği; bundan başlanır, cihaz zorlanırsa inilir, rahatlayınca çıkılır */
+  /** Ekranın gerçek keskinliği */
   const sharp = Math.min(Math.max(window.devicePixelRatio || 1, small ? 1 : 1.25), 2);
+  /** 0 tam kalite. 1 hafif: yansıma küçük ve iki karede bir, ot yarı. Sonrası çözünürlüğü düşürür */
+  let level = 0;
   let ratio = sharp;
   const resize = () => {
-    const w = canvas.clientWidth || 1;
-    const h = canvas.clientHeight || 1;
+    const w = canvas.clientWidth || window.innerWidth;
+    const h = canvas.clientHeight || window.innerHeight;
+    ratio = Math.max(Math.min(sharp, 0.75), sharp * SCALES[level]);
     renderer.setPixelRatio(ratio);
     renderer.setSize(w, h, false);
     composer?.setPixelRatio(ratio);
@@ -634,42 +651,60 @@ export async function createWorld(
   let last = 0;
   const spans: number[] = [];
   let calm = 0;
-  /** Son düşüşten önceki kare süresi ve en son tutmayan çözünürlük */
+  /** Son düşüşten önceki kare süresi ve en son tutmayan düzey */
   let before = 0;
-  let ceiling = Infinity;
+  let failed = -1;
+  let settled = false;
+  /** Tam kalitede bir karenin ekran kartında tuttuğu süre (ms), açılışta ölçülür */
+  let cost = 0;
+  const setLevel = (next: number) => {
+    level = Math.min(Math.max(next, 0), SCALES.length - 1);
+    calm = 0;
+    const lite = level > 0;
+    setLite(lite);
+    grass.thin(lite);
+    if (target.samples !== (level > 1 ? 2 : 4) && composer) {
+      for (const t of [composer.renderTarget1, composer.renderTarget2]) {
+        t.samples = level > 1 ? 2 : 4;
+        t.dispose();
+      }
+      target.samples = level > 1 ? 2 : 4;
+    }
+    resize();
+  };
   const pace = (dt: number) => {
     spans.push(dt);
-    if (spans.length < 45) return;
-    // Ortanca: sahne kurulurken takılan birkaç kare hüküm verdirmez
-    const span = spans.sort((a, b) => a - b)[22];
+    if (spans.length < 30) return;
+    // Ortanca: tek tük takılan kare hüküm verdirmez
+    const span = spans.sort((a, b) => a - b)[15];
     spans.length = 0;
-    if (span > 0.085) return api.onWeak?.();
-    if (before && span > before * 0.92) {
-      // Küçültmek işe yaramadı: yavaşlık ekran kartından değil (pil tasarrufu, 30 Hz)
-      ratio = sharp;
-      ceiling = 0;
+    const last = level === SCALES.length - 1;
+    if (span > 0.085 && last) return api.onWeak?.();
+    if (before && span > before * 0.92 && cost < 16) {
+      // Hafifletmek işe yaramadı ve kart güçlü: yavaşlık başka yerden (pil tasarrufu, 30 Hz)
       before = 0;
-      return resize();
+      settled = true;
+      return setLevel(0);
     }
     before = 0;
-    if (ceiling === 0) return;
-    if (span > 0.027 && ratio > 0.75) {
+    if (settled) {
+      // Tartı yanılmış: kart sandığımız kadar güçlü değil
+      if (span < 0.04) return;
+      settled = false;
+      cost = Infinity;
+    }
+    if (span > 0.024 && !last) {
       before = span;
-      ceiling = ratio;
-      ratio = Math.max(0.75, ratio * 0.84);
-      calm = 0;
-      return resize();
+      failed = level;
+      return setLevel(level + (span > 0.045 ? 2 : 1));
     }
     calm = span < 0.019 ? calm + 1 : 0;
-    const next = Math.min(sharp, ratio * 1.12);
-    if (calm >= 6 && next > ratio && next < ceiling) {
-      ratio = next;
-      calm = 0;
-      resize();
-    }
+    if (calm >= 8 && level - 1 > failed) setLevel(level - 1);
   };
   const loop = (t: number) => {
     raf = requestAnimationFrame(loop);
+    // 144 Hz ekranda iki karede bir çizilir: göz farkı görmez, kart ısınmaz, sayfa rahat kayar
+    if (t - last < 11) return;
     // Karenin zaman damgası start() anından eski olabilir; eksi süre renkleri bozar
     const dt = Math.min(Math.max((t - last) / 1000, 0), 0.1);
     last = t;
@@ -681,6 +716,106 @@ export async function createWorld(
   resize();
   settle(1);
   goal.speed = 1.6;
+
+  /** Sahnedeki her şeyi ekran kartına azar azar yükler; ilk gerçek kare beklemeden çizilir */
+  const warmUp = async () => {
+    // Çizim programları arka planda derlenir
+    const screen = new THREE.Group();
+    const quads = (list: THREE.Material[]) => {
+      const g = new THREE.Group();
+      for (const m of list) g.add(new THREE.Mesh(core, m));
+      return g;
+    };
+    const jobs: Promise<unknown>[] = [];
+    renderer.setRenderTarget(target);
+    jobs.push(renderer.compileAsync(scene, camera));
+    if (composer) {
+      const post = bloom as unknown as {
+        materialHighPassFilter: THREE.Material;
+        separableBlurMaterials: THREE.Material[];
+        compositeMaterial: THREE.Material;
+        blendMaterial: THREE.Material;
+      };
+      jobs.push(
+        renderer.compileAsync(
+          quads([
+            post.materialHighPassFilter,
+            ...post.separableBlurMaterials,
+            post.compositeMaterial,
+            post.blendMaterial,
+          ]),
+          camera,
+        ),
+      );
+      renderer.setRenderTarget(null);
+      screen.add(quads([grade.material]));
+      jobs.push(renderer.compileAsync(screen, camera));
+    }
+    renderer.setRenderTarget(null);
+    await Promise.all(jobs);
+    if (!composer) await renderer.compileAsync(scene, camera);
+
+    // Dokular ve geometriler: her turda tek nesne, küçücük bir kareye
+    const tiny = new THREE.WebGLRenderTarget(8, 8);
+    const parts: { o: THREE.Object3D; mask: number; culled: boolean }[] = [];
+    scene.traverse((o) => {
+      if (
+        !(o as THREE.Mesh).isMesh &&
+        !(o as THREE.Points).isPoints &&
+        !('isSprite' in o)
+      )
+        return;
+      parts.push({ o, mask: o.layers.mask, culled: o.frustumCulled });
+      o.layers.mask = 0;
+      o.frustumCulled = false;
+    });
+    for (const { o, mask } of parts) {
+      o.layers.mask = mask;
+      renderer.setRenderTarget(tiny);
+      renderer.shadowMap.needsUpdate = o.castShadow;
+      renderer.render(scene, camera);
+      o.layers.mask = 0;
+      await breathe();
+    }
+    for (const { o, mask, culled } of parts) {
+      o.layers.mask = mask;
+      o.frustumCulled = culled;
+    }
+    renderer.setRenderTarget(null);
+    tiny.dispose();
+    renderer.shadowMap.needsUpdate = true;
+  };
+
+  /** Ekran kartı verilen işi bitirene kadar bekler, sayfayı kilitlemez */
+  const finished = async () => {
+    const g = gl as WebGL2RenderingContext;
+    const mark = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (!mark) return;
+    g.flush();
+    const until = performance.now() + 2000;
+    while (performance.now() < until) {
+      await new Promise((r) => setTimeout(r, 1));
+      const s = g.clientWaitSync(mark, 0, 0);
+      if (s !== g.TIMEOUT_EXPIRED) break;
+    }
+    g.deleteSync(mark);
+  };
+
+  /** Kartı üç kareyle tartar: yavaşsa sayfa takılarak değil, hafif düzeyde açılır */
+  const weigh = async () => {
+    update(0.016, true);
+    draw();
+    await finished();
+    const from = performance.now();
+    for (let i = 0; i < 3; i++) draw();
+    await finished();
+    cost = (performance.now() - from) / 3;
+    if (document.hidden || cost < 13) return;
+    // Hafif düzey yükü yarıya yakın azaltır, gerisi çözünürlükten gelir
+    const need = 13 / (cost * 0.6);
+    const pick = SCALES.findIndex((s, i) => i > 0 && s * s <= need);
+    setLevel(pick < 0 ? SCALES.length - 1 : pick);
+  };
 
   const api: World = {
     onLight: null,
@@ -813,5 +948,7 @@ export async function createWorld(
       renderer.forceContextLoss();
     },
   };
+  await warmUp();
+  await weigh();
   return api;
 }

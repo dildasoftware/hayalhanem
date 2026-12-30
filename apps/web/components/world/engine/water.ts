@@ -82,6 +82,23 @@ export function createWater(
   Object.assign(m.uniforms, u);
   m.uniforms.uNormals = { value: normals };
   m.uniforms.uDepth = { value: depth };
-  (water as unknown as { camera: THREE.Camera }).camera?.layers.set(0);
-  return water;
+  // Yansıma sahneyi ikinci kez çizer; zayıf ekran kartında iki karede bir yenilenir
+  const reflect = water.onBeforeRender;
+  let turn = 0;
+  let lite = false;
+  water.onBeforeRender = (...a) => {
+    if (!lite || turn++ % 2 === 0) reflect.apply(water, a);
+  };
+  water.renderOrder = 6;
+  return {
+    water,
+    setLite(on: boolean) {
+      if (on === lite) return;
+      lite = on;
+      const t = water.getRenderTarget();
+      t.samples = on || size <= 512 ? 0 : 4;
+      t.dispose();
+      t.setSize(on ? size / 2 : size, on ? size / 2 : size);
+    },
+  };
 }

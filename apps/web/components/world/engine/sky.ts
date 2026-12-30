@@ -62,7 +62,8 @@ export function createSky(u: Shared, moonMap: THREE.Texture, glow: THREE.Texture
         }`,
     }),
   );
-  dome.renderOrder = -10;
+  // En son: yalnızca önünde bir şey olmayan yerde bulut hesaplanır
+  dome.renderOrder = 10;
   group.add(dome);
 
   const r = rng(77);
